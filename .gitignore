@@ -1,0 +1,5 @@
+# Fichiers fabriqués par la compilation
+build/
+
+# Réglages personnels de VS Code
+.vscode/
