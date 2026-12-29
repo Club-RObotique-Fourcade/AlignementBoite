@@ -5,14 +5,15 @@
  * texte simple, un par ligne, à 115200 bauds.
  *
  * CE QUE LE ROBOT PEUT DIRE
- *   CHERCHER             aligne-moi sur la boîte qui est devant moi
+ *   CHERCHER GAUCHE      aligne-moi sur la boîte devant mon actionneur gauche
+ *   CHERCHER DROITE      pareil, avec l'actionneur droit
  *   FAIT                 le mouvement que tu as demandé est terminé
  *   STOP                 on arrête tout, laisse tomber
  *
  * CE QUE LA CARTE RÉPOND
  *   PRET                 je viens de démarrer, ou la page vient de partir :
  *                        aucune recherche en cours, j'attends CHERCHER
- *   RECHERCHE            bien reçu CHERCHER, je mesure
+ *   RECHERCHE GAUCHE     bien reçu, je mesure avec cet actionneur (ou DROITE)
  *   DROITE 32.0          va à droite de 32 mm (GAUCHE, AVANCER, RECULER pareil)
  *   TOURNER_DROITE 7.5   tourne à droite de 7,5 degrés (ou TOURNER_GAUCHE)
  *   EN_PLACE             c'est bon, tu peux prendre la boîte
@@ -21,13 +22,16 @@
  *   ERREUR raison        je n'ai pas compris, ou ce n'était pas le moment
  *
  * EXEMPLE
- *   robot : CHERCHER        carte : RECHERCHE
+ *   robot : CHERCHER DROITE carte : RECHERCHE DROITE
  *                           carte : TOURNER_DROITE 7.5
  *   robot : FAIT            carte : AVANCER 60.0
  *   robot : FAIT            carte : EN_PLACE
  *
- * Droite et gauche sont toujours données FACE À LA BOÎTE. C'est au robot de
- * traduire pour ses roues.
+ * CHERCHER tout seul est refusé : on ne devine pas de quel côté chercher.
+ *
+ * Attention, il y a deux gauches ! Dans CHERCHER GAUCHE, c'est l'actionneur gauche
+ * du robot. Dans GAUCHE 32.0, c'est un mouvement, donné FACE À LA BOÎTE : au robot
+ * de le traduire pour ses roues.
  *
  * Quand la page de debug est connectée, c'est ELLE qui joue le rôle du robot.
  * Elle dit et reçoit exactement les mêmes mots, affichés dans sa case "Trames".
@@ -41,11 +45,13 @@ namespace robot {
 
 // Ce que le robot peut nous demander
 enum class Commande : uint8_t {
-  Aucune,         // rien reçu
-  Chercher,
+  Aucune,             // rien reçu
+  ChercherGauche,
+  ChercherDroite,
+  ChercherSansCote,   // CHERCHER tout seul : refusé
   MouvementFait,
   Stop,
-  Inconnue,       // un mot qui n'est pas dans la liste
+  Inconnue,           // un mot qui n'est pas dans la liste
 };
 
 // Ce qu'on peut lui répondre, en plus des ordres de mouvement

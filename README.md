@@ -7,7 +7,7 @@ Projet du club de robotique **CROF** (lycée Marie-Madeleine Fourcade, Gardanne)
 ![Le banc vu de dessus : deux capteurs tournés vers l'extérieur, face à la boîte](docs/banc.svg)
 
 > [!WARNING]
-> **Version 8.3.2, en préversion.** Les essais sur le banc avec les vrais capteurs sont réussis. La liaison avec le vrai robot n'a pas encore été essayée.
+> **Version 9.0.0, en préversion.** L'alignement a réussi sur le banc avec les vrais capteurs (version 8.3.2). Le choix de l'actionneur et la liaison avec le vrai robot n'ont été essayés qu'en simulation.
 
 ## 💡 L'idée
 
@@ -62,7 +62,7 @@ Tous les capteurs ont la même adresse (`0x29`). Le multiplexeur sert d'aiguilla
 | `capteurD_gauche` | 5 | 10 |
 | `capteurD_droite` | 6 | 9 |
 
-`G` et `D` désignent l'actionneur gauche ou droit du robot. Le programme en lit un seul à la fois, choisi par `ACTIONNEUR_ACTIF`.
+`G` et `D` désignent l'actionneur gauche ou droit du robot. Le programme n'en lit qu'un à la fois : c'est le robot qui choisit. On peut n'en brancher qu'un, l'autre est simplement signalé absent.
 
 ## 💬 Parler avec le robot
 
@@ -72,8 +72,8 @@ Des mots simples, un par ligne, à **115200 bauds**.
 sequenceDiagram
     participant R as 🤖 Robot (Pico)
     participant C as 📏 Carte capteurs
-    R->>C: CHERCHER
-    C->>R: RECHERCHE
+    R->>C: CHERCHER DROITE
+    C->>R: RECHERCHE DROITE
     C->>R: TOURNER_DROITE 8.0
     R->>C: FAIT
     C->>R: AVANCER 80.8
@@ -83,20 +83,24 @@ sequenceDiagram
 
 | Le robot dit | Pour |
 |---|---|
-| `CHERCHER` | lancer la recherche |
+| `CHERCHER GAUCHE` | lancer la recherche avec l'actionneur gauche |
+| `CHERCHER DROITE` | lancer la recherche avec l'actionneur droit |
 | `FAIT` | dire que le mouvement est terminé |
 | `STOP` | tout arrêter |
 
 | La carte répond | Ce que ça veut dire |
 |---|---|
 | `PRET` | je suis disponible, j'attends `CHERCHER` |
-| `RECHERCHE` | bien reçu, je mesure |
+| `RECHERCHE GAUCHE` ou `RECHERCHE DROITE` | bien reçu, je mesure avec cet actionneur |
 | `DROITE` `GAUCHE` `AVANCER` `RECULER` + nombre | déplacement en **millimètres** |
 | `TOURNER_DROITE` `TOURNER_GAUCHE` + nombre | rotation en **degrés** |
 | `EN_PLACE` | tu peux prendre la boîte |
 | `ABANDON` + raison | je n'y arrive pas, laisse cette boîte |
 | `STOPPE` | bien reçu `STOP` |
 | `ERREUR` + raison | je n'ai pas compris, ou ce n'était pas le moment |
+
+> [!NOTE]
+> **Il y a deux gauches !** Dans `CHERCHER GAUCHE`, c'est l'actionneur gauche du robot. Dans `GAUCHE 32.0`, c'est un mouvement, donné face à la boîte.
 
 Si `FAIT` n'arrive pas, si aucune boîte n'est visible ou si un capteur tombe en panne, la carte répond `ABANDON` au bout de 10 secondes. Le robot n'attend jamais pour rien.
 
@@ -107,7 +111,7 @@ Ils sont tous dans `src/reglages/config.h`.
 | Réglage | Valeur | À quoi il sert |
 |---|:---:|---|
 | `MONTAGE_ACTIF` | `BANC_235_10` | **à changer quand on déplace les capteurs** : écartement et angle |
-| `ACTIONNEUR_ACTIF` | `Droite` | la paire de capteurs qu'on lit |
+| `REFERENCE_GAUCHE`, `REFERENCE_DROITE` | 0° et 0 mm, -1° et -5 mm | la petite correction de chaque actionneur |
 | `DISTANCE_PRISE` | 100 mm | distance finale entre le banc et la boîte |
 | `TOLERANCE_ANGLE` | 2° | en dessous, on ne corrige plus |
 | `TOLERANCE_DECALAGE` | 10 mm | pareil, pour le centrage |
@@ -142,7 +146,7 @@ AlignementBoite/
 Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et les mouvements. Il permettra d'améliorer le programme.
 
 > [!NOTE]
-> **La référence** corrige les petits défauts de montage, comme la tare d'une balance. Elle est notée dans `config.h` pour le montage 235 mm à 10°. Pour un autre montage, ou si tu démontes un capteur : place le banc parfaitement en face de la boîte, à la règle, clique sur « Enregistrer la référence », puis recopie les deux nombres dans `config.h`.
+> **La référence** corrige les petits défauts de montage, comme la tare d'une balance. Chaque actionneur a la sienne dans `config.h`. Pour un nouvel actionneur, un autre montage, ou si tu démontes un capteur : place le banc parfaitement en face de la boîte, à la règle, clique sur « Enregistrer la référence », puis recopie les deux nombres dans `config.h`.
 
 ## 📋 Où en est-on ?
 
@@ -154,7 +158,8 @@ Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et 
 - [ ] Plus d'essais : mur derrière la boîte, boîte vue en partie, autres montages
 - [ ] Essai de la liaison avec la vraie Pico
 - [ ] Programme côté Pico
-- [ ] Choix de l'actionneur par le robot (voir les pistes d'amélioration)
+- [x] Choix de l'actionneur par le robot, testé avec 4 faux capteurs sur PC
+- [ ] Essai avec les 4 vrais capteurs branchés
 - [ ] Capteur du Graal
 
 <details>
@@ -186,11 +191,7 @@ Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et 
 
 ## 🔭 Pistes d'amélioration
 
-**1. Choisir l'actionneur pendant le match**
-
-Le robot junior aura deux actionneurs, le senior trois. Aujourd'hui, le programme n'en lit qu'un, choisi dans `config.h` par `ACTIONNEUR_ACTIF`. Il faudrait que le robot puisse le demander, par exemple avec `CHERCHER GAUCHE` ou `CHERCHER DROITE`.
-
-**2. Profiter du robot holonome pour aller plus vite**
+**1. Profiter du robot holonome pour aller plus vite**
 
 Un robot holonome peut avancer, se décaler et tourner **en même temps**. Pour l'instant, on lui donne un seul mouvement à la fois, comme à un robot différentiel (deux roues motrices, comme un char) :
 
@@ -204,7 +205,7 @@ Chaque étape en moins fait gagner un arrêt et une mesure d'une seconde. La der
 
 Attention pour l'idée 2 : quand le robot tourne, « à droite » et « devant » changent aussi de direction. Il faut en tenir compte dans le calcul.
 
-**3. Refaire la référence sur le vrai robot**
+**2. Refaire la référence sur le vrai robot**
 
 Le robot est encore en construction. Une fois les capteurs montés dessus, chaque actionneur aura sa propre référence, à mesurer et à noter dans `config.h`.
 
@@ -221,6 +222,8 @@ Avec 5 images par mesure au lieu de 10, on gagne une demi-seconde. Mais sur nos 
 | « le multiplexeur ne répond pas » | les fils SDA et SCL, l'alimentation du TCA9548A |
 | « capteur… ne répond pas » | le câble de ce capteur, et sa voie dans `config.h` |
 | La main passée à gauche s'affiche à droite | change `colonne0AGauche` pour ce capteur |
+| Un seul actionneur branché : l'autre « ne répond pas » | normal, c'est dit une fois et ça ne gêne pas |
+| `ERREUR il faut dire GAUCHE ou DROITE` | envoyer `CHERCHER GAUCHE` ou `CHERCHER DROITE`, pas `CHERCHER` tout seul |
 | Le robot ne reçoit rien | Tx et Rx croisés ? GND relié ? page de debug fermée ? |
 | `ABANDON page de debug connectée` | normal : ferme la page pour rendre la main au robot |
 | Rien pendant plusieurs secondes au démarrage | normal : chaque capteur met 2 à 3 secondes à démarrer |
@@ -230,7 +233,7 @@ Avec 5 images par mesure au lieu de 10, on gagne une demi-seconde. Mais sur nos 
 - **`junior`** : ce programme. La carte ne fait que l'alignement et parle à une Pico par Rx/Tx.
 - **`senior`** : à venir. La carte fera aussi autre chose et parlera à un Raspberry Pi 5 en I2C.
 
-Chaque version a son étiquette (`v8.3.2`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
+Chaque version a son étiquette (`v9.0.0`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
 
 ## 👥 Auteurs
 

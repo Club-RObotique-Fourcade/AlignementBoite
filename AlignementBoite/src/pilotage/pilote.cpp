@@ -48,9 +48,10 @@ const char *raisonAttente = SANS_MESURE;
 // Ce que sequence.cpp doit retenir d'une mesure à l'autre (nombre de reculs...)
 sequence::Memoire memoire = {};
 
-// La référence (expliquée dans config.h). Au démarrage, c'est celle du montage.
-// La page peut la remplacer, mais seulement jusqu'à la prochaine coupure.
-Reference reference = MONTAGE_ACTIF.reference;
+// La référence de chaque actionneur (expliquée dans config.h). Au démarrage, ce sont
+// celles de config.h. La page peut les remplacer, mais seulement jusqu'à la
+// prochaine coupure.
+Reference references[NB_ACTIONNEURS] = {REFERENCE_GAUCHE, REFERENCE_DROITE};
 bool referenceDemandee = false;
 
 // Le nom de la phase en texte, pour la page.
@@ -71,13 +72,32 @@ void passerA(Phase nouvelle) {
   raisonAttente = SANS_MESURE;
 }
 
+// Le numéro de l'actionneur choisi, pour trouver sa case dans les tableaux.
+uint8_t numeroActionneur() { return static_cast<uint8_t>(capteurs::actionneurChoisi()); }
+
+// Affiche la référence utilisée dans la page.
+void direReference() {
+  const Reference &reference = references[numeroActionneur()];
+  messages::info("actionneur %s, référence : angle %.1f deg, décalage %.1f mm",
+                 ACTIONNEURS[numeroActionneur()].nom, static_cast<double>(reference.angle.v),
+                 static_cast<double>(reference.decalage.v));
+}
+
 // true si une recherche est en cours.
 bool rechercheEnCours() { return phase == Phase::Mesure || phase == Phase::AttendMouvement; }
 
-// Repart de zéro, comme si on arrivait devant une nouvelle boîte.
-void chercher() {
+// Repart de zéro avec cet actionneur, comme si on arrivait devant une nouvelle boîte.
+void chercher(Actionneur actionneur) {
+  const bool change = capteurs::actionneurChoisi() != actionneur;
+  capteurs::choisir(actionneur);
+  if (change) {
+    referenceDemandee = false;  // elle était demandée pour l'autre
+    // La page doit connaître les nouveaux capteurs pour les dessiner.
+    messages::envoyerConfig();
+    direReference();
+  }
+  robot::repondre(robot::Reponse::Recherche, ACTIONNEURS[numeroActionneur()].nom);
   memoire = sequence::Memoire{};
-  capteurs::recommencerMesure();
   passerA(Phase::Mesure);
   messages::info("nouvelle recherche de boîte");
 }
@@ -95,12 +115,6 @@ void chercher() {
   return true;
 }
 
-// Affiche la référence utilisée dans la page.
-void direReference() {
-  messages::info("référence : angle %.1f deg, décalage %.1f mm",
-                 static_cast<double>(reference.angle.v), static_cast<double>(reference.decalage.v));
-}
-
 // Fait ce que la page demande quand on clique sur un bouton.
 void traiterPage(messages::Commande commande) {
   using messages::Commande;
@@ -114,7 +128,8 @@ void traiterPage(messages::Commande commande) {
         robot::mettreDeCote();
       }
       messages::envoyerConfig();
-      messages::info("debug activé, montage %s, la page joue le robot", MONTAGE_ACTIF.nom);
+      messages::info("debug activé, montage %s, la page joue le robot",
+                     ACTIONNEURS[numeroActionneur()].montage.nom);
       direReference();
       passerA(Phase::Repos);  // comme le robot, la page doit dire CHERCHER
       return;
@@ -129,9 +144,11 @@ void traiterPage(messages::Commande commande) {
         robot::repondre(robot::Reponse::Erreur, "aucun mouvement en attente");
       }
       return;
-    case Commande::Chercher:
-      robot::repondre(robot::Reponse::Recherche, "");
-      chercher();
+    case Commande::ChercherGauche:
+      chercher(Actionneur::Gauche);
+      return;
+    case Commande::ChercherDroite:
+      chercher(Actionneur::Droite);
       return;
     // On ne prend pas la référence tout de suite : on attend une mesure toute
     // neuve. Elle sera enregistrée dans tour().
@@ -140,7 +157,7 @@ void traiterPage(messages::Commande commande) {
       referenceDemandee = true;
       return;
     case Commande::EffacerReference:
-      reference = SANS_REFERENCE;
+      references[numeroActionneur()] = SANS_REFERENCE;
       messages::info("référence effacée : on voit les mesures sans correction");
       return;
   }
@@ -163,9 +180,14 @@ void traiterRobot(robot::Commande commande) {
   switch (commande) {
     case Commande::Aucune:
       return;
-    case Commande::Chercher:
-      robot::repondre(Reponse::Recherche, "");
-      chercher();
+    case Commande::ChercherGauche:
+      chercher(Actionneur::Gauche);
+      return;
+    case Commande::ChercherDroite:
+      chercher(Actionneur::Droite);
+      return;
+    case Commande::ChercherSansCote:
+      robot::repondre(Reponse::Erreur, "il faut dire GAUCHE ou DROITE");
       return;
     case Commande::MouvementFait:
       if (!mouvementFait()) {
@@ -212,9 +234,10 @@ void enregistrerReference(alignement::Etat etat, const alignement::Resultat &res
     messages::attention("référence refusée : il faut voir les deux bords de la boîte");
     return;
   }
-  reference = Reference{resultat.angle, resultat.decalage};
+  references[numeroActionneur()] = Reference{resultat.angle, resultat.decalage};
   direReference();
-  messages::info("pour la garder, recopie ces deux nombres dans config.h");
+  messages::info("pour la garder, recopie ces deux nombres dans REFERENCE_%s (config.h)",
+                 ACTIONNEURS[numeroActionneur()].nom);
 }
 
 // Demande quoi faire à sequence.cpp, puis le fait faire par mouvements.cpp.
@@ -254,7 +277,7 @@ void tour() {
   // ÉTAPE 1 : écouter la page, le robot, puis les capteurs.
   traiterPage(messages::recevoir());
   traiterRobot(robot::recevoir());
-  capteurs::tour();
+  capteurs::tour(rechercheEnCours());
   surveillerDelais();
 
   // ÉTAPE 2 : a-t-on une mesure complète ? Il faut 1 seconde pour en faire une,
@@ -267,11 +290,13 @@ void tour() {
   }
   // ÉTAPE 3 : calculer où est la boîte.
   alignement::Resultat resultat = {};
-  const alignement::Etat etat = alignement::calculer(MONTAGE_ACTIF, mesure, resultat);
+  const alignement::Etat etat =
+      alignement::calculer(ACTIONNEURS[numeroActionneur()].montage, mesure, resultat);
   if (referenceDemandee) {
     enregistrerReference(etat, resultat);
   }
-  // On retire la référence (0 si on n'en a pas pris).
+  // On retire la référence de cet actionneur (0 si on n'en a pas pris).
+  const Reference &reference = references[numeroActionneur()];
   if (etat == alignement::Etat::Ok) {
     resultat.angle.v -= reference.angle.v;
     if (resultat.nbBords > 0) {

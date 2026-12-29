@@ -30,8 +30,14 @@ ligne::Ligne recu = {};
 
 // Transforme un mot reçu en Commande.
 Commande comprendre(const char *texte) {
+  if (strcmp(texte, "CHERCHER GAUCHE") == 0) {
+    return Commande::ChercherGauche;
+  }
+  if (strcmp(texte, "CHERCHER DROITE") == 0) {
+    return Commande::ChercherDroite;
+  }
   if (strcmp(texte, "CHERCHER") == 0) {
-    return Commande::Chercher;
+    return Commande::ChercherSansCote;
   }
   if (strcmp(texte, "FAIT") == 0) {
     return Commande::MouvementFait;

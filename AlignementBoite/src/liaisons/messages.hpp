@@ -24,7 +24,8 @@ enum class Commande : uint8_t {
   DebugOui,
   DebugNon,
   MouvementFait,
-  Chercher,
+  ChercherGauche,
+  ChercherDroite,
   Reference,
   EffacerReference,
 };

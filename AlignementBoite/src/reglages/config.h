@@ -12,7 +12,7 @@
 #include "unites.hpp"
 
 // À garder identique à la dernière version du cartouche (fichier .ino)
-constexpr const char *VERSION_PROGRAMME = "8.3.2";
+constexpr const char *VERSION_PROGRAMME = "9.0.0";
 
 /* ------------------------------------------------------------------ */
 /* 1. LE MONTAGE TESTÉ : où sont vissés les capteurs, et leur angle    */
@@ -39,18 +39,14 @@ struct Montage {
   const char *nom;
   PoseCapteur gauche;
   PoseCapteur droite;
-  Reference reference;
 };
 
 // Fabrique un montage où les deux capteurs sont en miroir l'un de l'autre.
 // ecartement : valeur gravée à côté du trou. ouverture : angle gravé.
-// reference : à donner seulement si on l'a mesurée pour ce montage.
-constexpr Montage symetrique(const char *nom, Mm ecartement, Mm recul, Degres ouverture,
-                             Reference reference = SANS_REFERENCE) {
+constexpr Montage symetrique(const char *nom, Mm ecartement, Mm recul, Degres ouverture) {
   return Montage{nom,
                  {Mm{-ecartement.v / 2.0f}, recul, Degres{-ouverture.v}},
-                 {Mm{ecartement.v / 2.0f}, recul, ouverture},
-                 reference};
+                 {Mm{ecartement.v / 2.0f}, recul, ouverture}};
 }
 
 // La lentille est exactement au-dessus de la vis (mesuré le 28/12/2026) :
@@ -59,19 +55,13 @@ constexpr Montage symetrique(const char *nom, Mm ecartement, Mm recul, Degres ou
 constexpr Mm RECUL_BORD{8.0f};
 constexpr Mm RECUL_235{33.0f};
 
-// Pour noter la référence d'un montage : l'enregistrer avec la page de debug, puis
-// recopier ici les deux nombres affichés dans les messages. Elle est à refaire si
-// on démonte ou si on change un capteur.
-constexpr Reference REFERENCE_235_10{Degres{-1.0f}, Mm{-5.0f}};  // banc, 29/12/2026
-
 constexpr Montage BANC_210_0  = symetrique("BANC_210_0",  Mm{210.0f}, RECUL_BORD, Degres{0.0f});
 constexpr Montage BANC_210_5  = symetrique("BANC_210_5",  Mm{210.0f}, RECUL_BORD, Degres{5.0f});
 constexpr Montage BANC_210_10 = symetrique("BANC_210_10", Mm{210.0f}, RECUL_BORD, Degres{10.0f});
 constexpr Montage BANC_210_15 = symetrique("BANC_210_15", Mm{210.0f}, RECUL_BORD, Degres{15.0f});
 constexpr Montage BANC_235_0  = symetrique("BANC_235_0",  Mm{235.0f}, RECUL_235,  Degres{0.0f});
 constexpr Montage BANC_235_5  = symetrique("BANC_235_5",  Mm{235.0f}, RECUL_235,  Degres{5.0f});
-constexpr Montage BANC_235_10 = symetrique("BANC_235_10", Mm{235.0f}, RECUL_235,  Degres{10.0f},
-                                           REFERENCE_235_10);
+constexpr Montage BANC_235_10 = symetrique("BANC_235_10", Mm{235.0f}, RECUL_235,  Degres{10.0f});
 constexpr Montage BANC_235_15 = symetrique("BANC_235_15", Mm{235.0f}, RECUL_235,  Degres{15.0f});
 constexpr Montage BANC_260_0  = symetrique("BANC_260_0",  Mm{260.0f}, RECUL_BORD, Degres{0.0f});
 constexpr Montage BANC_260_5  = symetrique("BANC_260_5",  Mm{260.0f}, RECUL_BORD, Degres{5.0f});
@@ -79,7 +69,15 @@ constexpr Montage BANC_260_10 = symetrique("BANC_260_10", Mm{260.0f}, RECUL_BORD
 constexpr Montage BANC_260_15 = symetrique("BANC_260_15", Mm{260.0f}, RECUL_BORD, Degres{15.0f});
 
 // >>> LA LIGNE À CHANGER quand on déplace les capteurs sur le banc <<<
+// Les deux actionneurs ont le même montage.
 constexpr Montage MONTAGE_ACTIF = BANC_235_10;
+
+// Chaque actionneur a SA référence : ses capteurs et ses vis ont leurs propres petits
+// défauts. Pour la noter : l'enregistrer avec la page de debug, puis recopier ici les
+// deux nombres affichés dans les messages. À refaire (ou à remettre à
+// SANS_REFERENCE) si on change de montage ou si on démonte un capteur.
+constexpr Reference REFERENCE_GAUCHE = SANS_REFERENCE;           // pas encore mesurée
+constexpr Reference REFERENCE_DROITE{Degres{-1.0f}, Mm{-5.0f}};  // banc, 29/12/2026
 
 /* ------------------------------------------------------------------ */
 /* 2. LES CAPTEURS                                                     */
@@ -102,9 +100,25 @@ constexpr Capteur capteurD_droite{"capteurD_droite", 6, 9, true};
 // Pour plus tard : le Graal n'a qu'un capteur, son calcul sera différent.
 // constexpr Capteur capteurGraal{"capteurGraal", 7, 13, true};
 
-// L'actionneur dont on lit les capteurs (un seul à la fois)
+// Les actionneurs du robot. On ne lit que les capteurs d'un seul à la fois : c'est
+// le robot qui choisit, avec CHERCHER GAUCHE ou CHERCHER DROITE.
 enum class Actionneur : uint8_t { Gauche, Droite };
-constexpr Actionneur ACTIONNEUR_ACTIF = Actionneur::Droite;
+constexpr uint8_t NB_ACTIONNEURS = 2;
+
+// Tout ce qu'il faut savoir sur un actionneur.
+struct ReglagesActionneur {
+  const char *nom;       // le mot utilisé dans les trames
+  Capteur gauche;        // ses deux capteurs, vus face à la boîte
+  Capteur droite;
+  Montage montage;       // où ils sont vissés
+  Reference reference;   // la petite correction à retirer
+};
+
+// L'ordre est celui de la liste Actionneur : Gauche d'abord, puis Droite.
+constexpr ReglagesActionneur ACTIONNEURS[NB_ACTIONNEURS] = {
+    {"GAUCHE", capteurG_gauche, capteurG_droite, MONTAGE_ACTIF, REFERENCE_GAUCHE},
+    {"DROITE", capteurD_gauche, capteurD_droite, MONTAGE_ACTIF, REFERENCE_DROITE},
+};
 
 /* ------------------------------------------------------------------ */
 /* 3. LA BOÎTE ET LA PRISE                                             */
@@ -189,4 +203,4 @@ constexpr uint32_t VITESSE_ROBOT = 115200;
 // Avec la page, ils ne servent pas : on déplace le banc à la main, sans se presser.
 // PROVISOIRE : à régler avec le vrai robot.
 constexpr uint32_t DELAI_MOUVEMENT_MS = 10000;  // attente du mot FAIT
-constexpr uint32_t DELAI_MESURE_MS = 10000;     // pas de boîte, ou capteur en panne
+constexpr uint32_t DELAI_MESURE_MS = 10000;     // pas de boîte, capteur en panne ou absent

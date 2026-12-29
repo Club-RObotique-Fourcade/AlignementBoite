@@ -41,7 +41,8 @@ Commande comprendre(const char *texte) {
   static constexpr Mot MOTS[] = {
       {"debug_true", Commande::DebugOui},
       {"debug_false", Commande::DebugNon},
-      {"CHERCHER", Commande::Chercher},       // les deux mêmes mots que le robot
+      {"CHERCHER GAUCHE", Commande::ChercherGauche},  // les mêmes mots que le robot
+      {"CHERCHER DROITE", Commande::ChercherDroite},
       {"FAIT", Commande::MouvementFait},
       {"reference", Commande::Reference},
       {"effacer_reference", Commande::EffacerReference},
@@ -146,16 +147,19 @@ void erreur(const char *format, ...) {
   va_end(arguments);
 }
 
-// La carte d'identité du programme, envoyée quand la page se connecte.
+// La carte d'identité du programme, envoyée quand la page se connecte et quand on
+// change d'actionneur.
 void envoyerConfig() {
   if (!actif) {
     return;
   }
-  Serial.printf("{\"t\":\"config\",\"version\":\"%s\",\"montage\":\"%s\",\"capteurs\":[",
-                VERSION_PROGRAMME, MONTAGE_ACTIF.nom);
-  envoyerPose(capteurs::actif(0).nom, MONTAGE_ACTIF.gauche);
+  const ReglagesActionneur &actionneur =
+      ACTIONNEURS[static_cast<uint8_t>(capteurs::actionneurChoisi())];
+  Serial.printf("{\"t\":\"config\",\"actionneur\":\"%s\",\"version\":\"%s\",\"montage\":\"%s\",\"capteurs\":[",
+                actionneur.nom, VERSION_PROGRAMME, actionneur.montage.nom);
+  envoyerPose(actionneur.gauche.nom, actionneur.montage.gauche);
   Serial.print(",");
-  envoyerPose(capteurs::actif(1).nom, MONTAGE_ACTIF.droite);
+  envoyerPose(actionneur.droite.nom, actionneur.montage.droite);
   Serial.printf("],\"largeur\":%.1f,\"prise\":%.1f,\"rangees\":[%u,%u]}\n",
                 static_cast<double>(LARGEUR_BOITE.v), static_cast<double>(DISTANCE_PRISE.v),
                 static_cast<unsigned>(PREMIERE_RANGEE), static_cast<unsigned>(RANGEES_UTILISEES));

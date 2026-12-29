@@ -57,6 +57,7 @@ label{display:grid;gap:3px;font-size:13px;color:var(--doux);min-width:0}
       <div id="ordre">En attente de la carte</div>
       <div id="raison"></div>
       <p class="aide">Tant que cette page est connectée, elle joue le rôle du robot : c'est toi qui bouges le banc, puis qui cliques sur « Mouvement fait ».</p>
+      <p><label for="actionneur">Actionneur du robot : </label><select id="actionneur" disabled><option value="DROITE">droite</option><option value="GAUCHE">gauche</option></select></p>
       <div class="actions">
         <button id="fait" class="principal" disabled>Mouvement fait</button>
         <button id="test" disabled>Démarrer le test</button>
@@ -122,14 +123,15 @@ label{display:grid;gap:3px;font-size:13px;color:var(--doux);min-width:0}
  *
  * $("ordre") est un raccourci pour aller chercher l'élément id="ordre".
  */
-const VERSION_PAGE = "8.3.2"; /* la même que dans config.h */
+const VERSION_PAGE = "9.0.0"; /* la même que dans config.h */
 const $ = (id) => document.getElementById(id);
 /* port, lecteur, ecrivain : la liaison avec la carte (null = pas branchée)
    rappel : la minuterie qui envoie "debug_true" chaque seconde
    phase : où on en est, vu par la page ("Mesure", "AttendMouvement" ou "Termine")
+   premiereConfig : true tant que la carte ne s'est pas encore présentée
    essai : l'enregistrement en cours, ou null */
 let port = null, lecteur = null, ecrivain = null, rappel = null;
-let debug = false, config = null, mesure = null, ordre = null, essai = null, phase = "Mesure";
+let debug = false, config = null, mesure = null, ordre = null, essai = null, phase = "Mesure", premiereConfig = true;
 
 function alerte(texte) { $("alerte").textContent = texte; $("alerte").style.display = texte ? "block" : "none"; }
 
@@ -202,6 +204,7 @@ async function deconnecter(texte) {
    "debug_true" chaque seconde. Si la page se ferme, tout s'arrête seul. */
 function reglerDebug(actif) {
   debug = actif;
+  premiereConfig = true;
   if (!actif) finirEssai("debug coupé");
   clearInterval(rappel);
   envoyer(actif ? "debug_true" : "debug_false");
@@ -214,7 +217,7 @@ function reglerDebug(actif) {
 function boutons() {
   /* Pendant un test, on ne touche ni à la référence ni au bouton Recommencer :
      le fichier mélangerait deux essais différents. */
-  ["recommencer", "reference", "effacer"].forEach((id) => { $(id).disabled = !debug || essai !== null; });
+  ["recommencer", "reference", "effacer", "actionneur"].forEach((id) => { $(id).disabled = !debug || essai !== null; });
   $("fait").disabled = !(debug && phase === "AttendMouvement");
   $("test").disabled = !(debug && mesure);
   $("test").textContent = essai ? "Finir l'essai" : "Démarrer le test";
@@ -264,7 +267,7 @@ function journal(m) {
 /* Les rangées de la grille dont la carte se sert (réglées dans config.h) */
 const rangees = () => { const [debut, nb] = config?.rangees ?? [3, 2]; return Array.from({ length: nb }, (_, i) => debut + i); };
 function recevoirConfig(m) {
-  config = m; ordre = null;
+  config = m; ordre = null; mesure = null; /* les anciennes mesures venaient peut-être de l'autre actionneur */
   cases.forEach((c) => c.forEach((s, i) => { s.className = rangees().includes(Math.floor(i / 8)) ? "milieu" : ""; }));
   $("vMontage").textContent = m.montage;
   $("nom0").textContent = m.capteurs[0].nom;
@@ -272,8 +275,15 @@ function recevoirConfig(m) {
   $("etat").textContent = "Carte connectée, programme " + m.version;
   /* Avec une autre version, la carte ne comprendrait pas les mots de la page. */
   alerte(m.version === VERSION_PAGE ? "" : "La carte a la version " + m.version + " et cette page la " + VERSION_PAGE + " : téléverse le programme rangé avec cette page.");
-  mesureEnCours("CHERCHER"); /* comme le robot, la page demande une recherche */
+  if (premiereConfig) { /* comme le robot, la page demande une recherche */
+    premiereConfig = false;
+    chercher();
+  } else { boutons(); dessiner(); }
 }
+
+/* Demande une nouvelle recherche, avec l'actionneur choisi dans la liste. */
+function chercher() { mesureEnCours("CHERCHER " + $("actionneur").value); }
+
 
 const PHRASES = { allerADroite: "Aller à droite", allerAGauche: "Aller à gauche", tournerADroite: "Tourner à droite", tournerAGauche: "Tourner à gauche", avancer: "Avancer", reculer: "Reculer", enPlace: "En place, la boîte peut être prise", abandon: "Boîte abandonnée" };
 /* Un ordre du programme : on l'écrit en grand, en français. */
@@ -393,7 +403,7 @@ function fleche(x, cx, cy, nom, couleurTrait) {
 function demarrerEssai() {
   essai = { format: 3, date: new Date().toISOString(), config, fin: null, lignes: [] };
   $("essaiInfo").textContent = "Test en cours. Fais le mouvement demandé, puis clique sur « Mouvement fait ».";
-  mesureEnCours("CHERCHER"); /* on part d'une recherche toute neuve */
+  chercher(); /* on part d'une recherche toute neuve */
 }
 
 /* Range une ligne dans l'essai. Pendant que tu bouges le banc, les images brutes
@@ -434,7 +444,8 @@ function mesureEnCours(mot) {
 $("connecter").onclick = () => (port ? deconnecter("") : connecter());
 $("debug").onclick = () => reglerDebug(!debug);
 $("fait").onclick = () => mesureEnCours("FAIT");
-$("recommencer").onclick = () => mesureEnCours("CHERCHER");
+$("recommencer").onclick = chercher;
+$("actionneur").onchange = chercher;
 $("test").onclick = () => (essai ? finirEssai("arrêté à la main") : demarrerEssai());
 $("reference").onclick = () => envoyer("reference");
 $("effacer").onclick = () => envoyer("effacer_reference");
