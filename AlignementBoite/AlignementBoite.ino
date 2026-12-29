@@ -4,6 +4,9 @@
  * But       : Dire au robot comment se placer face à une boîte pour la prendre :
  *             tourner, aller à droite ou à gauche, avancer, reculer.
  *
+ * 8.3.2  29/12/2026  Page de debug : il manquait des images dans les essais
+ * 8.3.1  29/12/2026  Fichier sketch.yaml, pour l'extension VS Code Arduino Maker
+ *                    Workshop
  * 8.3.0  29/12/2026  La page montre les vraies trames échangées avec le robot
  * 8.2.0  29/12/2026  Référence du montage gardée dans config.h
  * 8.1.0  29/12/2026  Page de debug : un seul bouton pour enregistrer un essai
@@ -18,7 +21,7 @@
  *                    mur derrière la boîte, suite de mouvements, page de debug
  * 6.0.0  22/12/2026  Calcul de l'angle et du décalage avec les deux capteurs
  *
- * Signature : fef000c2f395
+ * Signature : 3973d5b19b43
  */
 
 /*

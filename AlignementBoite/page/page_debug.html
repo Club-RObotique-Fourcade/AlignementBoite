@@ -122,13 +122,14 @@ label{display:grid;gap:3px;font-size:13px;color:var(--doux);min-width:0}
  *
  * $("ordre") est un raccourci pour aller chercher l'élément id="ordre".
  */
-const VERSION_PAGE = "8.3.0"; /* la même que dans config.h */
+const VERSION_PAGE = "8.3.2"; /* la même que dans config.h */
 const $ = (id) => document.getElementById(id);
 /* port, lecteur, ecrivain : la liaison avec la carte (null = pas branchée)
    rappel : la minuterie qui envoie "debug_true" chaque seconde
+   phase : où on en est, vu par la page ("Mesure", "AttendMouvement" ou "Termine")
    essai : l'enregistrement en cours, ou null */
 let port = null, lecteur = null, ecrivain = null, rappel = null;
-let debug = false, config = null, mesure = null, ordre = null, essai = null;
+let debug = false, config = null, mesure = null, ordre = null, essai = null, phase = "Mesure";
 
 function alerte(texte) { $("alerte").textContent = texte; $("alerte").style.display = texte ? "block" : "none"; }
 
@@ -214,7 +215,7 @@ function boutons() {
   /* Pendant un test, on ne touche ni à la référence ni au bouton Recommencer :
      le fichier mélangerait deux essais différents. */
   ["recommencer", "reference", "effacer"].forEach((id) => { $(id).disabled = !debug || essai !== null; });
-  $("fait").disabled = !(debug && mesure && mesure.phase === "AttendMouvement");
+  $("fait").disabled = !(debug && phase === "AttendMouvement");
   $("test").disabled = !(debug && mesure);
   $("test").textContent = essai ? "Finir l'essai" : "Démarrer le test";
   /* Une fois en place, il ne reste qu'une chose à faire : on le met en vert. */
@@ -281,7 +282,7 @@ function recevoirOrdre(m) {
   const v = m.unite === "mm" ? " de " + Math.round(m.valeur) + " mm" : m.unite === "deg" ? " de " + m.valeur.toFixed(1) + "°" : "";
   $("ordre").textContent = (PHRASES[m.nom] ?? m.nom) + v;
   $("raison").textContent = m.raison;
-  if (mesure) mesure.phase = m.unite ? "AttendMouvement" : "Termine";
+  phase = m.unite ? "AttendMouvement" : "Termine"; /* pas d'unité = c'est fini */
   if (essai && !m.unite) { /* pas d'unité = pas de mouvement : c'est fini */
     essai.fin = m.nom;
     $("essaiInfo").textContent = "C'est terminé. Clique sur « Finir l'essai » pour enregistrer le fichier.";
@@ -369,7 +370,7 @@ function dessiner() {
     }
     x.fillStyle = C("texte"); x.beginPath(); x.arc(X(c.x), Y(-c.recul), 8, 0, 7); x.fill();
   });
-  if (ordre && ordre.unite && mesure?.phase === "AttendMouvement") fleche(x, X(0), Y(-32), ordre.nom, C("rouge"));
+  if (ordre && ordre.unite && phase === "AttendMouvement") fleche(x, X(0), Y(-32), ordre.nom, C("rouge"));
 }
 function fleche(x, cx, cy, nom, couleurTrait) {
   x.save(); x.translate(cx, cy); x.strokeStyle = x.fillStyle = couleurTrait; x.lineWidth = 7; x.lineCap = "round";
@@ -396,9 +397,11 @@ function demarrerEssai() {
 }
 
 /* Range une ligne dans l'essai. Pendant que tu bouges le banc, les images brutes
-   ne servent à rien et prennent beaucoup de place : on ne les garde pas. */
+   ne servent à rien et prennent beaucoup de place : on ne les garde pas.
+   On regarde la phase de la page, pas celle écrite dans la dernière mesure : quand
+   tu cliques sur « Mouvement fait », une vieille mesure peut encore être en route. */
 function garder(m) {
-  if (m.t === "trame" && mesure?.phase !== "Mesure") return;
+  if (m.t === "trame" && phase !== "Mesure") return;
   essai.lignes.push(m);
 }
 
@@ -420,7 +423,7 @@ function finirEssai(arret) {
 /* Envoie un mot à la carte, et prépare l'affichage pour la mesure suivante. */
 function mesureEnCours(mot) {
   ordre = null;
-  if (mesure) mesure.phase = "Mesure";
+  phase = "Mesure";
   if (essai) essai.lignes.push({ t: "page", mot });
   montrerTrame("robot", mot);
   $("ordre").textContent = "Mesure en cours"; $("raison").textContent = "";

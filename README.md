@@ -7,7 +7,7 @@ Projet du club de robotique **CROF** (lycée Marie-Madeleine Fourcade, Gardanne)
 ![Le banc vu de dessus : deux capteurs tournés vers l'extérieur, face à la boîte](docs/banc.svg)
 
 > [!WARNING]
-> **Version 8.3.0 : en cours d'essai.** Premier essai réussi sur le banc le 29/12/2026. La liaison avec le vrai robot n'a pas encore été essayée.
+> **Version 8.3.2, en préversion.** Les essais sur le banc avec les vrais capteurs sont réussis. La liaison avec le vrai robot n'a pas encore été essayée.
 
 ## 💡 L'idée
 
@@ -36,6 +36,8 @@ Droite et gauche sont toujours données **face à la boîte**. C'est le robot qu
 - la bibliothèque **STM32duino VL53L8CX**, avec le gestionnaire de bibliothèques.
 
 **2. Ouvrir** `AlignementBoite/AlignementBoite.ino`, choisir la carte **Waveshare RP2040 Zero**, puis téléverser.
+
+*Avec VS Code :* l'extension **Arduino Maker Workshop** fait la même chose. Le fichier `sketch.yaml` lui donne la bonne carte et les bonnes versions. Pense à choisir le port de ta carte, `COM3` est celui du PC de Valentin.
 
 **3. Regarder** : ouvrir `AlignementBoite/page/page_debug.html` avec **Chrome ou Edge** sur un ordinateur, cliquer sur « Connecter la carte », et poser une boîte devant le banc.
 
@@ -119,6 +121,7 @@ Ils sont tous dans `src/reglages/config.h`.
 ```
 AlignementBoite/
 ├── AlignementBoite.ino     le démarrage, et un petit lexique du C++
+├── sketch.yaml             la carte et les versions, pour VS Code
 ├── src/
 │   ├── reglages/           les réglages, les unités
 │   ├── pilotage/           le chef d'orchestre et les mouvements
@@ -147,7 +150,7 @@ Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et 
 - [x] Tri des mesures aberrantes
 - [x] Page de debug et enregistrement des essais
 - [x] Dialogue avec le robot, testé avec un faux robot sur PC
-- [x] Première approche réussie sur le banc, avec les vrais capteurs
+- [x] Deux approches réussies sur le banc, avec les vrais capteurs
 - [ ] Plus d'essais : mur derrière la boîte, boîte vue en partie, autres montages
 - [ ] Essai de la liaison avec la vraie Pico
 - [ ] Programme côté Pico
@@ -165,7 +168,8 @@ Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et 
 
 - La mesure varie d'environ 0,2° en angle, 0,5 mm en décalage et 0,5 mm en distance.
 - Distance trouvée : 102 mm, pour 102 mm mesurés à la règle.
-- Une approche complète : départ de travers de 17°, en place après 4 mouvements.
+- Départ de travers de 17° : en place après 4 mouvements.
+- Départ très difficile (un seul bout de boîte visible, trop près, de travers), banc déplacé à l'œil : en place après 13 mouvements, à 0,3° et 1 mm.
 
 **En simulation (version 8.0.1)**
 
@@ -197,7 +201,7 @@ Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et 
 - **`junior`** : ce programme. La carte ne fait que l'alignement et parle à une Pico par Rx/Tx.
 - **`senior`** : à venir. La carte fera aussi autre chose et parlera à un Raspberry Pi 5 en I2C.
 
-Chaque version a son étiquette (`v8.3.0`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
+Chaque version a son étiquette (`v8.3.2`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
 
 ## 👥 Auteurs
 
