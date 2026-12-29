@@ -205,4 +205,4 @@ Chaque version a son étiquette (`v8.3.2`), et la liste des changements est en h
 
 ## 👥 Auteurs
 
-Valentin B. et les jeunes du club CROF.
+Valentin B.
