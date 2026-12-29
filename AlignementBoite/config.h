@@ -12,7 +12,7 @@
 #include "unites.hpp"
 
 // À garder identique à la dernière version du cartouche (fichier .ino)
-constexpr const char *VERSION_PROGRAMME = "7.2.0";
+constexpr const char *VERSION_PROGRAMME = "7.2.1";
 
 /* ------------------------------------------------------------------ */
 /* 1. LE MONTAGE TESTÉ : où sont vissés les capteurs, et leur angle    */
@@ -93,6 +93,8 @@ constexpr Actionneur ACTIONNEUR_ACTIF = Actionneur::Droite;
 constexpr Mm LARGEUR_BOITE{320.0f};     // règlement : 320 mm, à 5 mm près
 constexpr Mm DISTANCE_PRISE{100.0f};    // entre le bord avant du banc et la boîte
 
+// En dessous de ces erreurs, on considère que c'est bon. Trop petites, le robot
+// hésiterait sans fin ; trop grandes, il prendrait la boîte de travers.
 constexpr Degres TOLERANCE_ANGLE{2.0f};
 constexpr Mm TOLERANCE_DECALAGE{10.0f};
 constexpr Mm TOLERANCE_DISTANCE{8.0f};
@@ -106,7 +108,7 @@ constexpr uint8_t MAX_ESSAIS_COTE = 1;  // combien de fois 5 cm avant de reculer
 constexpr Mm PAS_RECUL{100.0f};         // recul si ça n'a pas suffi
 constexpr uint8_t MAX_RECULS = 2;       // ensuite, on abandonne cette boîte
 constexpr uint8_t MAX_MOUVEMENTS = 15;  // pour ne jamais tourner en rond
-constexpr uint8_t MAX_MESURES_DOUTEUSES = 3;
+constexpr uint8_t MAX_MESURES_DOUTEUSES = 3;  // mesures bizarres avant de réagir
 
 /* ------------------------------------------------------------------ */
 /* 5. LES MESURES ET LE CÂBLAGE                                        */
@@ -126,15 +128,15 @@ constexpr uint8_t PREMIERE_RANGEE = (8 - RANGEES_UTILISEES) / 2;
 // Le tri des mesures est expliqué dans filtre.hpp.
 constexpr uint8_t TRAMES_PAR_MESURE = 10;   // 10 trames à 10 Hz = 1 seconde
 constexpr uint8_t TRAMES_VALIDES_MIN = 6;   // sinon la case est ignorée
-constexpr int32_t ECART_MEDIANE_MAX_MM = 20;
+constexpr int32_t ECART_MEDIANE_MAX_MM = 20;  // plus loin : valeur folle, jetée
 // PROVISOIRE : ST ne donne pas de limite. À régler avec les vrais essais.
 constexpr uint16_t INCERTITUDE_MAX_MM = 20;
 static_assert(TRAMES_VALIDES_MIN > TRAMES_PAR_MESURE / 2 &&
                   TRAMES_VALIDES_MIN <= TRAMES_PAR_MESURE,
               "Il faut l'accord de plus de la moitié des trames");
 constexpr uint8_t FREQUENCE_HZ = 10;        // maximum 15 avec 64 cellules
-constexpr uint32_t DELAI_SANS_TRAME_MS = 1000;
-constexpr uint32_t DELAI_REESSAI_MS = 2000;
+constexpr uint32_t DELAI_SANS_TRAME_MS = 1000; // sans trame : capteur en panne
+constexpr uint32_t DELAI_REESSAI_MS = 2000;    // attente avant de le redémarrer
 
 constexpr uint8_t BROCHE_SDA = 4;
 constexpr uint8_t BROCHE_SCL = 5;

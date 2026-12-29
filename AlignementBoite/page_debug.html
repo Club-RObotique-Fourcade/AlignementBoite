@@ -117,21 +117,38 @@ label input,label select{width:100%;color:var(--texte);font-size:15px}
 </main>
 <script>
 "use strict";
-/* Cette page affiche ce que la carte a calculé. Elle ne refait pas les
-   calculs : sinon on ne verrait pas les vraies erreurs de la carte. */
+/*
+ * LA PAGE DE DEBUG
+ *
+ * Elle affiche ce que la carte a calculé, mais ne refait PAS les calculs. Si
+ * elle les refaisait, elle pourrait afficher un bon résultat alors que la carte
+ * se trompe, et on ne verrait jamais le bug.
+ *
+ * Le chemin d'une information :
+ *   la carte envoie une ligne -> lire() -> traiterLigne() -> recevoirMesure()
+ *   -> les grilles, les chiffres et le dessin se mettent à jour
+ *
+ * $("ordre") est un raccourci pour aller chercher l'élément id="ordre".
+ */
 const $ = (id) => document.getElementById(id);
+/* port, lecteur, ecrivain : la liaison avec la carte (null = pas branchée)
+   rappel : la minuterie qui envoie "debug_true" chaque seconde
+   essai : l'enregistrement en cours, ou null */
 let port = null, lecteur = null, ecrivain = null, rappel = null;
 let debug = false, config = null, mesure = null, ordre = null, essai = null;
 
 function alerte(texte) { $("alerte").textContent = texte; $("alerte").style.display = texte ? "block" : "none"; }
 
 /* ---------- Liaison USB ---------- */
+/* Envoie un mot à la carte. La liste des mots est dans messages.cpp. */
 async function envoyer(mot) {
   if (!ecrivain) return;
   try { await ecrivain.write(new TextEncoder().encode(mot + "\n")); }
   catch (e) { deconnecter("Liaison perdue : " + e.message); }
 }
 
+/* Le navigateur demande quelle carte choisir : une page web n'a pas le droit
+   d'ouvrir un port USB toute seule. */
 async function connecter() {
   alerte("");
   try {
@@ -150,6 +167,9 @@ async function connecter() {
   reglerDebug(true);
 }
 
+/* Lit sans arrêt ce qui arrive. Les données viennent par petits bouts, parfois
+   coupés au milieu d'une ligne : on garde le bout incomplet dans "reste"
+   jusqu'à recevoir la suite. */
 async function lire() {
   const decodeur = new TextDecoder();
   let reste = "";
@@ -184,6 +204,8 @@ async function deconnecter(texte) {
   try { await l?.cancel(); l?.releaseLock(); e?.releaseLock(); await p.close(); } catch { /* le câble est déjà débranché */ }
 }
 
+/* La carte coupe le debug après 3 secondes sans nouvelles. On lui redit donc
+   "debug_true" chaque seconde. Si la page se ferme, tout s'arrête seul. */
 function reglerDebug(actif) {
   debug = actif;
   clearInterval(rappel);
@@ -193,6 +215,7 @@ function reglerDebug(actif) {
   boutons();
 }
 
+/* Grise les boutons qui n'ont pas de sens pour l'instant. */
 function boutons() {
   ["recommencer", "reference", "effacer"].forEach((id) => { $(id).disabled = !debug; });
   $("fait").disabled = !(debug && mesure && mesure.phase === "AttendMouvement");
@@ -211,6 +234,8 @@ function traiterLigne(texte) {
   else if (m.t === "mesure" && Array.isArray(m.g) && m.g.length === 2 && m.g.every((g) => Array.isArray(g) && g.length === 64)) recevoirMesure(m);
 }
 
+/* Ajoute un message à la liste. On garde les 500 derniers, et on ne descend
+   tout seul que si on était déjà en bas : sinon impossible de relire. */
 function journal(m) {
   if (!["INFO", "WARN", "ERROR"].includes(m.n)) return;
   const j = $("journal"), d = document.createElement("div");
@@ -237,6 +262,7 @@ function recevoirConfig(m) {
 }
 
 const PHRASES = { allerADroite: "Aller à droite", allerAGauche: "Aller à gauche", tournerADroite: "Tourner à droite", tournerAGauche: "Tourner à gauche", avancer: "Avancer", reculer: "Reculer", enPlace: "En place, la boîte peut être prise", abandon: "Boîte abandonnée" };
+/* Un ordre du programme : on l'écrit en grand, en français. */
 function recevoirOrdre(m) {
   ordre = m;
   const v = m.unite === "mm" ? " de " + Math.round(m.valeur) + " mm" : m.unite === "deg" ? " de " + m.valeur.toFixed(1) + "°" : "";
@@ -248,6 +274,7 @@ function recevoirOrdre(m) {
 
 const nombre = (v, d, u) => v.toFixed(d).replace("-0.0", "0.0").replace(/^-0$/, "0") + u;
 const cote = (v, d, u) => nombre(Math.abs(v), d, u) + (Math.abs(v) < 0.05 ? "" : v > 0 ? " à droite" : " à gauche");
+/* Une nouvelle mesure, environ une fois par seconde. */
 function recevoirMesure(m) {
   mesure = m;
   const r = m.r;
@@ -267,6 +294,7 @@ const cases = [0, 1].map((k) => Array.from({ length: 64 }, (_, i) => {
   $("g" + k).append(s);
   return s;
 }));
+/* Orange = tout près, bleu = loin */
 function couleur(d) { return "hsl(" + Math.round(20 + 200 * Math.min(1, Math.max(0, (d - 50) / 550))) + " 65% 68%)"; }
 function remplirGrille(g, k, s) {
   g.forEach((d, i) => {
@@ -282,6 +310,8 @@ function pointVu(c, colonne, d) { /* seulement pour placer les points à l'écra
   const a = c.angle * RAD, l = d * Math.tan((colonne - 3.5) * 5.625 * RAD);
   return [c.x + l * Math.cos(a) + d * Math.sin(a), -c.recul + d * Math.cos(a) - l * Math.sin(a)];
 }
+/* Refait tout le dessin à chaque mesure. X() et Y() transforment des
+   millimètres sur la table en pixels à l'écran. */
 function dessiner() {
   const cv = $("vue"), x = cv.getContext("2d"), W = cv.width, H = cv.height;
   const style = getComputedStyle(document.documentElement), C = (n) => style.getPropertyValue("--" + n).trim();
@@ -338,7 +368,10 @@ function fleche(x, cx, cy, nom, couleurTrait) {
   x.restore();
 }
 
-/* ---------- Essais ---------- */
+/* ---------- Essais ----------
+   Un essai, c'est 5 secondes de mesures ET la vraie position mesurée à la règle.
+   Sans la vraie position, on saurait ce que le programme a trouvé, mais pas
+   s'il avait raison. */
 $("essai").addEventListener("submit", (ev) => {
   ev.preventDefault();
   if (!debug || essai) return;

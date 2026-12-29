@@ -37,28 +37,36 @@ struct Grille {
   float incertitude_mm[NB_CELLULES];  // pour la page et les essais
 };
 
+// Ce que voient les deux capteurs au même moment.
 struct Mesure {
   Grille capteur[NB_CAPTEURS];
 };
 
+// Un point sur la table, vu de dessus. L'origine est au milieu du bord avant
+// du banc : x vers la droite, y vers la boîte.
 struct Point {
   float x_mm;
   float y_mm;
 };
 
-// Une droite : y = a + b * x
+// Une droite : y = a + b * x, comme en cours de maths.
+//   a : à quelle distance elle passe devant le milieu du banc
+//   b : sa pente. 0 = bien en face. Positif = plus loin à droite qu'à gauche
 struct Droite {
   float a_mm;
   float b;
 };
 
-// Les colonnes voisines qui voient la boîte, de "debut" à "fin"
+// Les colonnes voisines qui voient la boîte, de "debut" à "fin".
+// Si les colonnes 3, 4, 5, 6 et 7 la voient : debut = 3 et fin = 7.
 struct Groupe {
   bool existe;
   uint8_t debut;
   uint8_t fin;
 };
 
+// La réponse du calcul. Il ne suffit pas de donner des nombres : il faut aussi
+// savoir dire "je ne vois rien" ou "c'est bizarre".
 enum class Etat : uint8_t {
   Ok,               // la face de la boîte est mesurée
   RienVu,           // pas de boîte à portée
@@ -68,6 +76,9 @@ enum class Etat : uint8_t {
   BoiteAnormale,    // les deux bords sont vus, mais pas à la bonne largeur
 };
 
+// Tout ce qu'on a compris de la position de la boîte.
+// Les nombres disent ce qu'il FAUT FAIRE, et non où on est : angle = 5 veut
+// dire "tourne de 5° à droite".
 struct Resultat {
   Degres angle;         // > 0 : il faut tourner à droite. < 0 : à gauche
   Mm decalage;          // > 0 : il faut aller à droite.   < 0 : à gauche

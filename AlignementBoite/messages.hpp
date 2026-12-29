@@ -26,15 +26,22 @@ enum class Commande : uint8_t {
   EffacerReference,
 };
 
+// À appeler une fois, dans setup().
 void demarrer();
 
 // Lit ce que la page a envoyé. À appeler à chaque tour de loop().
 [[nodiscard]] Commande recevoir();
 
+// true si la page est connectée et nous écoute.
 bool debugActif();
 
-// Les trois niveaux de message. S'utilisent comme printf :
-//   info("distance %d mm", 120);
+// Les trois niveaux de message :
+//   info       tout va bien, je raconte ce que je fais
+//   attention  c'est anormal, mais je continue (WARN dans la page)
+//   erreur     quelque chose ne marche pas     (ERROR dans la page)
+// Ils s'utilisent comme printf : info("distance %d mm", 120);
+// (Le __attribute__ demande au compilateur de vérifier qu'on donne bien un
+// nombre là où on écrit %d.)
 void info(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void attention(const char *format, ...) __attribute__((format(printf, 1, 2)));
 void erreur(const char *format, ...) __attribute__((format(printf, 1, 2)));

@@ -29,7 +29,8 @@ enum class Action : uint8_t {
   Abandon,          // terminé : on laisse cette boîte
 };
 
-// Un ordre : une action et sa valeur (toujours positive).
+// Un ordre : une action et sa valeur (toujours positive), par exemple
+// "AllerADroite, 32 mm, parce que : décalé".
 // "mm" sert aux déplacements, "degres" aux rotations.
 struct Ordre {
   Action action;
@@ -38,13 +39,15 @@ struct Ordre {
   const char *raison;
 };
 
-// Ce dont il faut se souvenir d'une mesure à l'autre
+// Ce dont il faut se souvenir d'une mesure à l'autre. Sans mémoire, le programme
+// ferait 5 cm à droite, puis encore 5 cm, puis encore, sans jamais se dire que
+// ça ne marche pas.
 struct Memoire {
   uint8_t essaisCote;       // combien de fois on a déjà fait 5 cm de côté
   bool boiteReconnue;       // on a vu un bord : c'est une boîte, pas un mur
-  uint8_t reculs;
-  uint8_t mouvements;
-  uint8_t mesuresDouteuses; // à la suite
+  uint8_t reculs;           // combien de fois on a reculé pour mieux voir
+  uint8_t mouvements;       // combien de mouvements en tout pour cette boîte
+  uint8_t mesuresDouteuses; // combien de mesures bizarres à la suite
 };
 
 // Choisit le prochain ordre.
