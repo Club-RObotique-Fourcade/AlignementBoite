@@ -7,7 +7,7 @@ Projet du club de robotique **CROF** (lycée Marie-Madeleine Fourcade, Gardanne)
 ![Le banc vu de dessus : deux capteurs tournés vers l'extérieur, face à la boîte](docs/banc.svg)
 
 > [!WARNING]
-> **Version 8.0.1 : pas encore essayée sur les vrais capteurs.** Elle marche en simulation. La suite se passe sur le banc.
+> **Version 8.1.0 : en cours d'essai.** Premier essai réussi sur le banc le 29/12/2026. La liaison avec le vrai robot n'a pas encore été essayée.
 
 ## 💡 L'idée
 
@@ -132,11 +132,14 @@ AlignementBoite/
 
 ## 🧪 Faire un essai
 
-1. Pose la boîte et mesure sa **vraie** position à la règle.
-2. Dans la page, remplis « Enregistrer un essai », puis ne touche plus à rien pendant 5 secondes.
-3. Garde le fichier `.json` obtenu : il contient toutes les mesures et permettra d'améliorer le programme.
+1. Pose la boîte devant le banc, puis clique sur **Démarrer le test**.
+2. Fais le mouvement affiché, clique sur **Mouvement fait**, et recommence.
+3. Quand la page dit « En place », clique sur **Finir l'essai**.
 
-Pour commencer simple : la boîte bien en face, à 15 cm, sans mur derrière.
+Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et les mouvements. Il permettra d'améliorer le programme.
+
+> [!NOTE]
+> **La référence** sert à corriger les petits défauts de montage, comme la tare d'une balance. Place le banc parfaitement en face de la boîte, à la règle, puis clique sur « Enregistrer la référence ». À refaire à chaque fois que la carte est débranchée.
 
 ## 📋 Où en est-on ?
 
@@ -144,7 +147,8 @@ Pour commencer simple : la boîte bien en face, à 15 cm, sans mur derrière.
 - [x] Tri des mesures aberrantes
 - [x] Page de debug et enregistrement des essais
 - [x] Dialogue avec le robot, testé avec un faux robot sur PC
-- [ ] Essais sur le banc avec les vrais capteurs
+- [x] Première approche réussie sur le banc, avec les vrais capteurs
+- [ ] Plus d'essais : mur derrière la boîte, boîte vue en partie, autres montages
 - [ ] Essai de la liaison avec la vraie Pico
 - [ ] Programme côté Pico
 - [ ] Capteur du Graal
@@ -156,6 +160,12 @@ Pour commencer simple : la boîte bien en face, à 15 cm, sans mur derrière.
 
 - La lentille est exactement au-dessus de la vis, à 51 mm du dessus du socle.
 - Les trous 210 et 260 sont à 8 mm du bord avant, les trous 235 à 33 mm.
+
+**Mesuré le 29/12/2026, montage 235 mm à 10°, sans bouger pendant 5 secondes**
+
+- La mesure varie d'environ 0,2° en angle, 0,5 mm en décalage et 0,5 mm en distance.
+- Distance trouvée : 102 mm, pour 102 mm mesurés à la règle.
+- Une approche complète : départ de travers de 17°, en place après 4 mouvements.
 
 **En simulation (version 8.0.1)**
 
@@ -187,7 +197,7 @@ Pour commencer simple : la boîte bien en face, à 15 cm, sans mur derrière.
 - **`junior`** : ce programme. La carte ne fait que l'alignement et parle à une Pico par Rx/Tx.
 - **`senior`** : à venir. La carte fera aussi autre chose et parlera à un Raspberry Pi 5 en I2C.
 
-Chaque version a son étiquette (`v8.0.1`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
+Chaque version a son étiquette (`v8.1.0`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
 
 ## 👥 Auteurs
 

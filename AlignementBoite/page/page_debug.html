@@ -37,10 +37,8 @@ dt{color:var(--doux);font-size:13px}dd{margin:0;font-size:18px;font-weight:600;o
 .aide{color:var(--doux);font-size:13px;margin:8px 0 0}
 #journal{height:260px;overflow:auto;font:13px/1.5 ui-monospace,Consolas,monospace;border-top:1px solid var(--trait);margin-top:8px;padding-top:6px}
 #journal div{overflow-wrap:anywhere}.WARN{color:var(--orange)}.ERROR{color:var(--rouge);font-weight:600}
-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-items:end}
 label{display:grid;gap:3px;font-size:13px;color:var(--doux);min-width:0}
-label input,label select{width:100%;color:var(--texte);font-size:15px}
-.large{grid-column:1/-1}.cases{display:flex;gap:14px;flex-wrap:wrap}.cases label{display:flex;gap:5px;align-items:center}.cases input{width:auto}
+.cases{display:flex;gap:14px;flex-wrap:wrap}.cases label{display:flex;gap:5px;align-items:center}.cases input{width:auto}
 #alerte{display:none;margin:12px 16px 0;padding:10px 12px;border:1px solid var(--rouge);border-radius:8px;color:var(--rouge)}
 </style>
 </head>
@@ -60,10 +58,12 @@ label input,label select{width:100%;color:var(--texte);font-size:15px}
       <p class="aide">Tant que cette page est connectée, elle joue le rôle du robot : c'est toi qui bouges le banc, puis qui cliques sur « Mouvement fait ».</p>
       <div class="actions">
         <button id="fait" class="principal" disabled>Mouvement fait</button>
+        <button id="test" disabled>Démarrer le test</button>
         <button id="recommencer" disabled>Recommencer</button>
         <button id="reference" disabled>Enregistrer la référence</button>
         <button id="effacer" disabled>Effacer la référence</button>
       </div>
+      <p class="aide" id="essaiInfo" role="status">Pour garder un essai : clique sur « Démarrer le test », suis les mouvements, puis clique sur « Finir l'essai ».</p>
     </section>
     <section>
       <h2>Vue de dessus</h2>
@@ -89,21 +89,6 @@ label input,label select{width:100%;color:var(--texte);font-size:15px}
         <div><p class="nom" id="nom1">Capteur droit</p><div class="grille" id="g1"></div></div>
       </div>
       <p class="aide">Les rangées encadrées servent au calcul. Une case vide a été refusée. Passe la main devant la gauche d'un capteur : elle doit apparaître à gauche de sa grille.</p>
-    </section>
-    <section>
-      <h2>Enregistrer un essai</h2>
-      <form id="essai">
-        <label>Il faudrait tourner de (°)<input id="tAngle" type="number" step="0.5" min="0" value="0" required></label>
-        <label>vers<select id="tAngleSens"><option value="1">la droite</option><option value="-1">la gauche</option></select></label>
-        <label>Il faudrait se décaler de (mm)<input id="tDecalage" type="number" step="1" min="0" value="0" required></label>
-        <label>vers<select id="tDecalageSens"><option value="1">la droite</option><option value="-1">la gauche</option></select></label>
-        <label>Distance bord du banc - boîte (mm)<input id="tDistance" type="number" step="1" min="0" required></label>
-        <label>Largeur de la boîte (mm)<input id="tLargeur" type="number" step="1" min="1" value="320" required></label>
-        <label class="large">Mur : distance entre la face avant de la boîte et le mur (mm), vide s'il n'y en a pas<input id="tMur" type="number" step="1" min="0"></label>
-        <label class="large">Remarque<input id="tRemarque" type="text"></label>
-        <button class="principal large" id="enregistrer" disabled>Enregistrer 5 secondes</button>
-      </form>
-      <p class="aide" id="essaiInfo">Mesure à la règle, ne touche plus à rien, puis enregistre.</p>
     </section>
     <section>
       <h2>Messages</h2>
@@ -195,7 +180,7 @@ async function deconnecter(texte) {
   port = lecteur = ecrivain = null;
   clearInterval(rappel);
   debug = false;
-  if (essai) { essai = null; $("essaiInfo").textContent = "Essai annulé : la carte n'est plus connectée."; }
+  finirEssai("carte déconnectée"); /* on garde ce qui a déjà été mesuré */
   $("etat").textContent = "Carte non connectée";
   $("connecter").textContent = "Connecter la carte";
   $("debug").textContent = "Activer le debug";
@@ -209,6 +194,7 @@ async function deconnecter(texte) {
    "debug_true" chaque seconde. Si la page se ferme, tout s'arrête seul. */
 function reglerDebug(actif) {
   debug = actif;
+  if (!actif) finirEssai("debug coupé");
   clearInterval(rappel);
   envoyer(actif ? "debug_true" : "debug_false");
   if (actif) rappel = setInterval(() => envoyer("debug_true"), 1000);
@@ -218,9 +204,14 @@ function reglerDebug(actif) {
 
 /* Grise les boutons qui n'ont pas de sens pour l'instant. */
 function boutons() {
-  ["recommencer", "reference", "effacer"].forEach((id) => { $(id).disabled = !debug; });
+  /* Pendant un test, on ne touche ni à la référence ni au bouton Recommencer :
+     le fichier mélangerait deux essais différents. */
+  ["recommencer", "reference", "effacer"].forEach((id) => { $(id).disabled = !debug || essai !== null; });
   $("fait").disabled = !(debug && mesure && mesure.phase === "AttendMouvement");
-  $("enregistrer").disabled = !(debug && mesure && !essai);
+  $("test").disabled = !(debug && mesure);
+  $("test").textContent = essai ? "Finir l'essai" : "Démarrer le test";
+  /* Une fois en place, il ne reste qu'une chose à faire : on le met en vert. */
+  $("test").className = essai && essai.fin ? "principal" : "";
 }
 
 /* ---------- Messages reçus ---------- */
@@ -228,7 +219,7 @@ function traiterLigne(texte) {
   let m;
   try { m = JSON.parse(texte); } catch { return; } /* ligne coupée : on l'ignore */
   if (!m || typeof m !== "object") return;
-  if (essai) essai.lignes.push(m); /* les trames brutes ne servent qu'ici */
+  if (essai) garder(m);
   if (m.t === "log") journal(m);
   else if (m.t === "config") recevoirConfig(m);
   else if (m.t === "ordre") recevoirOrdre(m);
@@ -270,6 +261,10 @@ function recevoirOrdre(m) {
   $("ordre").textContent = (PHRASES[m.nom] ?? m.nom) + v;
   $("raison").textContent = m.raison;
   if (mesure) mesure.phase = m.unite ? "AttendMouvement" : "Termine";
+  if (essai && !m.unite) { /* pas d'unité = pas de mouvement : c'est fini */
+    essai.fin = m.nom;
+    $("essaiInfo").textContent = "C'est terminé. Clique sur « Finir l'essai » pour enregistrer le fichier.";
+  }
   boutons(); dessiner();
 }
 
@@ -370,40 +365,52 @@ function fleche(x, cx, cy, nom, couleurTrait) {
 }
 
 /* ---------- Essais ----------
-   Un essai, c'est 5 secondes de mesures ET la vraie position mesurée à la règle.
-   Sans la vraie position, on saurait ce que le programme a trouvé, mais pas
-   s'il avait raison. */
-$("essai").addEventListener("submit", (ev) => {
-  ev.preventDefault();
-  if (!debug || essai) return;
-  const n = (id) => Number($(id).value);
-  essai = {
-    format: 2, date: new Date().toISOString(), config,
-    verite: { angle_deg: n("tAngle") * n("tAngleSens"), decalage_mm: n("tDecalage") * n("tDecalageSens"), distance_mm: n("tDistance"), largeur_mm: n("tLargeur"), mur_mm: $("tMur").value === "" ? null : n("tMur"), remarque: $("tRemarque").value },
-    lignes: [],
-  };
-  boutons();
-  $("essaiInfo").textContent = "Enregistrement, ne touche à rien...";
-  setTimeout(finirEssai, 5000);
-});
-function finirEssai() {
+   Un essai, c'est toute l'histoire d'une approche dans un seul fichier : les
+   mesures, les ordres donnés, et le moment où tu as cliqué sur « Mouvement fait ».
+   On pourra la rejouer plus tard avec un programme amélioré. */
+function demarrerEssai() {
+  essai = { format: 3, date: new Date().toISOString(), config, fin: null, lignes: [] };
+  $("essaiInfo").textContent = "Test en cours. Fais le mouvement demandé, puis clique sur « Mouvement fait ».";
+  mesureEnCours("recommencer"); /* on part d'une recherche toute neuve */
+}
+
+/* Range une ligne dans l'essai. Pendant que tu bouges le banc, les images brutes
+   ne servent à rien et prennent beaucoup de place : on ne les garde pas. */
+function garder(m) {
+  if (m.t === "trame" && mesure?.phase !== "Mesure") return;
+  essai.lignes.push(m);
+}
+
+/* Enregistre le fichier. "arret" dit pourquoi, si l'essai a été coupé. */
+function finirEssai(arret) {
   if (!essai) return;
   const fini = essai; essai = null; boutons();
-  const nb = fini.lignes.filter((l) => l.t === "mesure").length;
-  if (nb === 0) { $("essaiInfo").textContent = "Aucune mesure reçue : rien n'a été enregistré."; return; }
+  fini.fin = fini.fin ?? arret;
+  if (!fini.lignes.some((l) => l.t === "mesure")) { $("essaiInfo").textContent = "Aucune mesure reçue : rien n'a été enregistré."; return; }
   const lien = document.createElement("a");
   lien.href = URL.createObjectURL(new Blob([JSON.stringify(fini)], { type: "application/json" }));
   lien.download = "essai_" + (fini.config?.montage ?? "inconnu") + "_" + fini.date.slice(0, 19).replace(/[:T]/g, "-") + ".json";
   lien.click();
   setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
-  $("essaiInfo").textContent = lien.download + " enregistré (" + nb + " mesures).";
+  const nb = fini.lignes.filter((l) => l.t === "page" && l.mot === "mouvement_fait").length;
+  $("essaiInfo").textContent = lien.download + " enregistré (" + nb + " mouvement" + (nb > 1 ? "s" : "") + ").";
+}
+
+/* Envoie un mot à la carte, et prépare l'affichage pour la mesure suivante. */
+function mesureEnCours(mot) {
+  ordre = null;
+  if (mesure) mesure.phase = "Mesure";
+  if (essai) essai.lignes.push({ t: "page", mot });
+  $("ordre").textContent = "Mesure en cours"; $("raison").textContent = "";
+  boutons(); dessiner(); envoyer(mot);
 }
 
 /* ---------- Boutons ---------- */
 $("connecter").onclick = () => (port ? deconnecter("") : connecter());
 $("debug").onclick = () => reglerDebug(!debug);
-$("fait").onclick = () => { ordre = null; if (mesure) mesure.phase = "Mesure"; $("ordre").textContent = "Mesure en cours"; $("raison").textContent = ""; boutons(); dessiner(); envoyer("mouvement_fait"); };
-$("recommencer").onclick = () => { ordre = null; $("ordre").textContent = "Mesure en cours"; $("raison").textContent = ""; dessiner(); envoyer("recommencer"); };
+$("fait").onclick = () => mesureEnCours("mouvement_fait");
+$("recommencer").onclick = () => mesureEnCours("recommencer");
+$("test").onclick = () => (essai ? finirEssai("arrêté à la main") : demarrerEssai());
 $("reference").onclick = () => envoyer("reference");
 $("effacer").onclick = () => envoyer("effacer_reference");
 ["INFO", "WARN", "ERROR"].forEach((n) => { $("f" + n).onchange = () => document.querySelectorAll("#journal ." + n).forEach((d) => { d.hidden = !$("f" + n).checked; }); });
