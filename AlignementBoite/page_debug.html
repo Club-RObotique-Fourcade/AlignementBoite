@@ -87,7 +87,7 @@ label input,label select{width:100%;color:var(--texte);font-size:15px}
         <div><p class="nom" id="nom0">Capteur gauche</p><div class="grille" id="g0"></div></div>
         <div><p class="nom" id="nom1">Capteur droit</p><div class="grille" id="g1"></div></div>
       </div>
-      <p class="aide">Les deux rangées encadrées servent au calcul. Une case vide a été refusée. Passe la main devant la gauche d'un capteur : elle doit apparaître à gauche de sa grille.</p>
+      <p class="aide">Les rangées encadrées servent au calcul. Une case vide a été refusée. Passe la main devant la gauche d'un capteur : elle doit apparaître à gauche de sa grille.</p>
     </section>
     <section>
       <h2>Enregistrer un essai</h2>
@@ -223,8 +223,11 @@ function journal(m) {
   if (enBas) j.scrollTop = j.scrollHeight;
 }
 
+/* Les rangées de la grille dont la carte se sert (réglées dans config.h) */
+const rangees = () => { const [debut, nb] = config?.rangees ?? [3, 2]; return Array.from({ length: nb }, (_, i) => debut + i); };
 function recevoirConfig(m) {
   config = m; ordre = null;
+  cases.forEach((c) => c.forEach((s, i) => { s.className = rangees().includes(Math.floor(i / 8)) ? "milieu" : ""; }));
   $("vMontage").textContent = m.montage;
   $("nom0").textContent = m.capteurs[0].nom;
   $("nom1").textContent = m.capteurs[1].nom;
@@ -261,7 +264,6 @@ function recevoirMesure(m) {
 /* ---------- Grilles 8x8 ---------- */
 const cases = [0, 1].map((k) => Array.from({ length: 64 }, (_, i) => {
   const s = document.createElement("span");
-  if (i >= 24 && i < 40) s.className = "milieu";
   $("g" + k).append(s);
   return s;
 }));
@@ -309,9 +311,9 @@ function dessiner() {
     r.bords.forEach((b) => { if (b !== null) { x.beginPath(); x.moveTo(X(b), Y(y(b) - 40)); x.lineTo(X(b), Y(y(b) + 60)); x.stroke(); } });
     x.setLineDash([]);
   }
-  /* points des deux rangées du milieu */
+  /* points des rangées utilisées */
   config.capteurs.forEach((c, k) => {
-    for (let col = 0; col < 8; col++) for (const l of [3, 4]) {
+    for (let col = 0; col < 8; col++) for (const l of rangees()) {
       const d = mesure ? mesure.g[k][l * 8 + col] : -1;
       if (d < 0) continue;
       const [px, py] = pointVu(c, col, d), garde = r && col >= r.groupes[k][0] && col <= r.groupes[k][1];

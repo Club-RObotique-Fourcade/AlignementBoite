@@ -144,8 +144,9 @@ void envoyerConfig() {
   envoyerPose(capteurs::actif(0).nom, MONTAGE_ACTIF.gauche);
   Serial.print(",");
   envoyerPose(capteurs::actif(1).nom, MONTAGE_ACTIF.droite);
-  Serial.printf("],\"largeur\":%.1f,\"prise\":%.1f}\n", static_cast<double>(LARGEUR_BOITE.v),
-                static_cast<double>(DISTANCE_PRISE.v));
+  Serial.printf("],\"largeur\":%.1f,\"prise\":%.1f,\"rangees\":[%u,%u]}\n",
+                static_cast<double>(LARGEUR_BOITE.v), static_cast<double>(DISTANCE_PRISE.v),
+                static_cast<unsigned>(PREMIERE_RANGEE), static_cast<unsigned>(RANGEES_UTILISEES));
 }
 
 void envoyerMesure(const alignement::Mesure &mesure, alignement::Etat etat,

@@ -12,7 +12,7 @@
 #include "unites.hpp"
 
 // À garder identique à la dernière version du cartouche (fichier .ino)
-constexpr const char *VERSION_PROGRAMME = "7.1.0";
+constexpr const char *VERSION_PROGRAMME = "7.2.0";
 
 /* ------------------------------------------------------------------ */
 /* 1. LE MONTAGE TESTÉ : où sont vissés les capteurs, et leur angle    */
@@ -111,6 +111,17 @@ constexpr uint8_t MAX_MESURES_DOUTEUSES = 3;
 /* ------------------------------------------------------------------ */
 /* 5. LES MESURES ET LE CÂBLAGE                                        */
 /* ------------------------------------------------------------------ */
+
+// Combien de rangées de la grille 8x8 servent au calcul. On prend celles du
+// milieu, qui regardent à l'horizontale :
+//   2 : rangées 3 et 4       (boîte de 11 cm vue en entier jusqu'à 50 cm)
+//   3 : rangées 2, 3 et 4    (jusqu'à 23 cm)
+//   4 : rangées 2, 3, 4 et 5 (jusqu'à 23 cm)
+// Plus de rangées = plus de mesures, donc moins de bruit. Mais trop loin,
+// les rangées du haut et du bas passent au-dessus de la boîte ou voient le sol.
+constexpr uint8_t RANGEES_UTILISEES = 2;
+static_assert(RANGEES_UTILISEES >= 2 && RANGEES_UTILISEES <= 4, "Choisir 2, 3 ou 4 rangées");
+constexpr uint8_t PREMIERE_RANGEE = (8 - RANGEES_UTILISEES) / 2;
 
 // Le tri des mesures est expliqué dans filtre.hpp.
 constexpr uint8_t TRAMES_PAR_MESURE = 10;   // 10 trames à 10 Hz = 1 seconde

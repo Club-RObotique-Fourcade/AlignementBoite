@@ -4,13 +4,14 @@
  * But       : Dire au robot comment se placer face à une boîte pour la prendre :
  *             tourner, aller à droite ou à gauche, avancer, reculer.
  *
+ * 7.2.0  28/12/2026  Nombre de rangées réglable dans config.h (2, 3 ou 4)
  * 7.1.0  28/12/2026  Tri des mesures (médiane et incertitude), trames brutes dans
  *                    les essais, montage 235 mm à 10° par défaut
  * 7.0.0  28/12/2026  Réécriture en plusieurs fichiers, montages du nouveau banc,
  *                    mur derrière la boîte, suite de mouvements, page de debug
  * 6.0.0  22/12/2026  Calcul de l'angle et du décalage avec les deux capteurs
  *
- * Signature : 21e679cebeee
+ * Signature : 3028363f307f
  */
 
 /*

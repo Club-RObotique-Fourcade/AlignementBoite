@@ -26,26 +26,46 @@ bool distanceUtilisable(const Grille &g, uint8_t cellule) {
   return g.valide[cellule] && isfinite(d) && d > 0.0f && d < 5000.0f;
 }
 
-// Résume la grille 8x8 en une ligne, avec les deux rangées du milieu (3 et 4).
+// Résume une colonne en une seule distance, avec les rangées choisies dans
+// config.h. Si elles ne sont pas d'accord (l'une passe au-dessus de la boîte,
+// par exemple), on garde le plus grand groupe d'accord. En cas d'égalité, on
+// garde le plus proche. Renvoie false si aucune rangée n'a de mesure.
+[[nodiscard]] bool resumerColonne(const Grille &g, uint8_t colonne, float &distance_mm) {
+  uint8_t meilleurNombre = 0;
+  float meilleurRepere = 0.0f;
+  for (uint8_t i = 0; i < RANGEES_UTILISEES; i++) {
+    const uint8_t cellule =
+        static_cast<uint8_t>((PREMIERE_RANGEE + i) * NB_COLONNES + colonne);
+    if (!distanceUtilisable(g, cellule)) {
+      continue;
+    }
+    // Cette rangée sert de repère : combien d'autres sont d'accord avec elle ?
+    const float repere = g.distance_mm[cellule];
+    uint8_t nombre = 0;
+    float somme = 0.0f;
+    for (uint8_t k = 0; k < RANGEES_UTILISEES; k++) {
+      const uint8_t autre =
+          static_cast<uint8_t>((PREMIERE_RANGEE + k) * NB_COLONNES + colonne);
+      if (distanceUtilisable(g, autre) &&
+          fabsf(g.distance_mm[autre] - repere) < SAUT_BORD_MM) {
+        nombre++;
+        somme += g.distance_mm[autre];
+      }
+    }
+    if (nombre > meilleurNombre || (nombre == meilleurNombre && repere < meilleurRepere)) {
+      meilleurNombre = nombre;
+      meilleurRepere = repere;
+      distance_mm = somme / static_cast<float>(nombre);  // nombre >= 1 : elle-même
+    }
+  }
+  return meilleurNombre > 0;
+}
+
+// Résume la grille 8x8 en une ligne de 8 distances.
 Ligne ligneDuMilieu(const Grille &g) {
   Ligne ligne = {};
   for (uint8_t c = 0; c < NB_COLONNES; c++) {
-    const uint8_t haut = static_cast<uint8_t>(3 * NB_COLONNES + c);
-    const uint8_t bas = static_cast<uint8_t>(4 * NB_COLONNES + c);
-    const bool hautOk = distanceUtilisable(g, haut);
-    const bool basOk = distanceUtilisable(g, bas);
-    const float dHaut = g.distance_mm[haut];
-    const float dBas = g.distance_mm[bas];
-    ligne.valide[c] = hautOk || basOk;
-    if (hautOk && basOk) {
-      // Si une rangée passe au-dessus de la boîte, on garde la plus proche.
-      ligne.distance_mm[c] =
-          fabsf(dHaut - dBas) < SAUT_BORD_MM ? (dHaut + dBas) / 2.0f : fminf(dHaut, dBas);
-    } else if (hautOk) {
-      ligne.distance_mm[c] = dHaut;
-    } else if (basOk) {
-      ligne.distance_mm[c] = dBas;
-    }
+    ligne.valide[c] = resumerColonne(g, c, ligne.distance_mm[c]);
   }
   return ligne;
 }
