@@ -1,9 +1,9 @@
 /*
  * mouvements.hpp : LES ORDRES DONNÉS AU ROBOT, toujours FACE À LA BOÎTE.
  *
- * Pour l'instant le robot n'est pas branché : chaque fonction envoie juste un
- * message à la page de debug. Le jour où il le sera, seul l'intérieur de ces
- * fonctions changera, le reste du programme ne bougera pas.
+ * L'ordre part soit vers le vrai robot (fils Rx/Tx), soit vers la page de debug
+ * si elle est connectée : elle joue alors le rôle du robot. Le reste du
+ * programme n'a pas à savoir lequel des deux écoute.
  *
  * C'est le robot qui traduit : "à droite" face à la boîte peut être, pour lui,
  * une diagonale.
@@ -26,5 +26,8 @@ namespace mouvements {
 // Appelle la bonne fonction pour cet ordre. Renvoie true seulement si un
 // mouvement a vraiment été demandé.
 [[nodiscard]] bool executer(const sequence::Ordre &ordre);
+
+// Annonce la fin de la recherche : EnPlace ou Abandon.
+void annoncerFin(sequence::Action action, const char *raison);
 
 }  // namespace mouvements

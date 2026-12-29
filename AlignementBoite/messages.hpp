@@ -1,6 +1,9 @@
 /*
  * messages.hpp : PARLER AVEC LA PAGE DE DEBUG, par le câble USB.
  *
+ * Quand la page est connectée, elle joue le rôle du robot : c'est elle qui reçoit
+ * les ordres et qui répond "mouvement fait". Voir aussi robot.hpp.
+ *
  * Le debug est coupé par défaut : la carte n'envoie alors rien du tout.
  * La page envoie "debug_true" chaque seconde. Si elle se tait 3 secondes
  * (page fermée, câble débranché), le debug se coupe tout seul.

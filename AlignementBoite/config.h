@@ -12,7 +12,7 @@
 #include "unites.hpp"
 
 // À garder identique à la dernière version du cartouche (fichier .ino)
-constexpr const char *VERSION_PROGRAMME = "7.2.1";
+constexpr const char *VERSION_PROGRAMME = "8.0.0";
 
 /* ------------------------------------------------------------------ */
 /* 1. LE MONTAGE TESTÉ : où sont vissés les capteurs, et leur angle    */
@@ -153,10 +153,20 @@ static_assert(VITESSE_I2C_HZ >= 200000,
 /* 6. LES LIAISONS                                                     */
 /* ------------------------------------------------------------------ */
 
+// Le câble USB, pour la page de debug
 constexpr uint32_t VITESSE_SERIE = 115200;
 constexpr uint32_t DELAI_DEBUG_MS = 3000;   // sans nouvelle de la page, debug coupé
 
-// Le connecteur vers le robot n'est pas encore programmé : il manque les
-// numéros des broches Rx et Tx de la carte. Les ordres partent en debug.
-constexpr bool LIAISON_ROBOT_ACTIVE = false;
-static_assert(!LIAISON_ROBOT_ACTIVE, "Il faut d'abord écrire l'envoi dans mouvements.cpp");
+// La liaison avec la Pico du robot junior. Ce sont les broches Tx et Rx de base
+// de la RP2040-Zero. Les fils se croisent : le Tx d'une carte va sur le Rx de
+// l'autre. Il faut aussi relier les deux masses (GND).
+constexpr uint8_t BROCHE_ROBOT_TX = 0;
+constexpr uint8_t BROCHE_ROBOT_RX = 1;
+constexpr uint32_t VITESSE_ROBOT = 115200;
+
+// Les délais avec le robot. Sans eux, un câble débranché ferait attendre la
+// carte (et le robot !) pour toujours. Au bout du délai, on répond ABANDON.
+// Avec la page, ils ne servent pas : on déplace le banc à la main, sans se presser.
+// PROVISOIRE : à régler avec le vrai robot.
+constexpr uint32_t DELAI_MOUVEMENT_MS = 10000;  // attente du mot FAIT
+constexpr uint32_t DELAI_MESURE_MS = 10000;     // pas de boîte, ou capteur en panne

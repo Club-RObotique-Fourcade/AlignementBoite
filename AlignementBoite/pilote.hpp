@@ -4,6 +4,9 @@
  *   capteurs -> alignement -> sequence -> mouvements
  *   (mesurer)   (calculer)    (décider)   (donner l'ordre)
  *
+ * Au démarrage, il ne fait rien : il attend que le robot dise CHERCHER, ou que la
+ * page de debug se connecte.
+ *
  * Après chaque ordre, il attend "mouvement fait" avant de décider la suite.
  * Sinon il donnerait des ordres sans arrêt pendant que le robot bouge.
  */

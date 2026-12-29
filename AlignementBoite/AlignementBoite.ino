@@ -4,6 +4,8 @@
  * But       : Dire au robot comment se placer face à une boîte pour la prendre :
  *             tourner, aller à droite ou à gauche, avancer, reculer.
  *
+ * 8.0.0  28/12/2026  Liaison avec la Pico du robot junior (Rx/Tx). La page de
+ *                    debug joue le rôle du robot quand elle est connectée
  * 7.2.1  28/12/2026  Commentaires et noms plus clairs, aucun changement de calcul
  * 7.2.0  28/12/2026  Nombre de rangées réglable dans config.h (2, 3 ou 4)
  * 7.1.0  28/12/2026  Tri des mesures (médiane et incertitude), trames brutes dans
@@ -12,7 +14,7 @@
  *                    mur derrière la boîte, suite de mouvements, page de debug
  * 6.0.0  22/12/2026  Calcul de l'angle et du décalage avec les deux capteurs
  *
- * Signature : 1a88dca914c6
+ * Signature : f9006599ecf3
  */
 
 /*
@@ -23,8 +25,10 @@
  *   filtre.cpp     trier les mesures (enlever les valeurs folles)
  *   alignement.cpp les calculs (angle, décalage, distance)
  *   sequence.cpp   choisir le prochain mouvement
- *   mouvements.cpp donner l'ordre (en debug pour l'instant)
- *   messages.cpp   parler avec la page page_debug.html
+ *   mouvements.cpp donner l'ordre, au robot ou à la page
+ *   robot.cpp      parler avec le robot (fils Rx et Tx)
+ *   messages.cpp   parler avec la page page_debug.html (câble USB)
+ *   ligne.cpp      reconstituer un mot reçu lettre par lettre
  *
  * Chaque partie a deux fichiers : le .hpp dit À QUOI ELLE SERT et comment s'en
  * servir, le .cpp montre COMMENT ELLE FAIT. Lis toujours le .hpp en premier.
@@ -50,10 +54,12 @@
 #include "config.h"
 #include "messages.hpp"
 #include "pilote.hpp"
+#include "robot.hpp"
 
 // setup() est appelée une seule fois, à l'allumage.
 void setup() {
   messages::demarrer();
+  robot::demarrer();
   capteurs::demarrer();
   // Le chien de garde : si loop() ne donne plus signe de vie pendant 8 secondes,
   // la carte redémarre toute seule. C'est le dernier recours.

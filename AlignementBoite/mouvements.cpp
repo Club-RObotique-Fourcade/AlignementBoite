@@ -1,15 +1,18 @@
 /*
  * mouvements.cpp : DONNER LES ORDRES, en détail.
  *
- * Toutes les fonctions finissent dans envoyer(), juste en dessous. Il n'y a donc
- * qu'un seul endroit à modifier le jour où le robot sera branché.
+ * Toutes les fonctions finissent dans envoyer(), juste en dessous. C'est le seul
+ * endroit qui choisit entre le vrai robot et la page.
  */
 #include "mouvements.hpp"
 
 #include "messages.hpp"
+#include "robot.hpp"
 
 namespace mouvements {
 namespace {  // privé à ce fichier
+
+using sequence::Action;
 
 // Les garde-fous. On travaille à moins de 60 cm de la boîte : un ordre plus
 // grand que ça est sûrement une erreur de calcul. Mieux vaut le refuser que
@@ -17,8 +20,8 @@ namespace {  // privé à ce fichier
 constexpr float DEPLACEMENT_MAX_MM = 600.0f;
 constexpr float ROTATION_MAX_DEG = 45.0f;
 
-bool envoyer(const char *nom, float valeur, float maximum, const char *unite,
-             const char *raison) {
+bool envoyer(Action action, float valeur, float maximum, const char *unite, const char *raison) {
+  const char *nom = sequence::nomAction(action);
   // Le test est écrit à l'envers exprès : "si ce n'est PAS entre 0 et le max".
   // Un calcul raté donne NaN ("pas un nombre"), et toute comparaison avec NaN
   // répond non. Écrit comme ça, NaN est donc refusé lui aussi.
@@ -26,21 +29,25 @@ bool envoyer(const char *nom, float valeur, float maximum, const char *unite,
     messages::erreur("%s refusé : valeur %.1f %s", nom, static_cast<double>(valeur), unite);
     return false;
   }
-  // >>> PLUS TARD : c'est ICI qu'on enverra l'ordre au vrai robot. <<<
-  // En attendant, on l'envoie à la page : une fois pour dessiner la flèche, une
-  // fois en texte pour la liste des messages.
+  // Pas de page connectée : l'ordre part vers le vrai robot.
+  if (!messages::debugActif()) {
+    robot::donnerOrdre(action, valeur);
+    return true;
+  }
+  // La page est là, elle joue le robot. On lui envoie l'ordre une fois pour
+  // dessiner la flèche, et une fois en texte pour la liste des messages.
   messages::envoyerOrdre(nom, valeur, unite, raison);
   messages::info("%s %.1f %s (%s)", nom, static_cast<double>(valeur), unite, raison);
   return true;
 }
 
 // Deux raccourcis, pour ne pas répéter la limite et l'unité à chaque fois.
-bool deplacer(const char *nom, Mm d, const char *raison) {
-  return envoyer(nom, d.v, DEPLACEMENT_MAX_MM, "mm", raison);
+bool deplacer(Action action, Mm d, const char *raison) {
+  return envoyer(action, d.v, DEPLACEMENT_MAX_MM, "mm", raison);
 }
 
-bool tourner(const char *nom, Degres a, const char *raison) {
-  return envoyer(nom, a.v, ROTATION_MAX_DEG, "deg", raison);
+bool tourner(Action action, Degres a, const char *raison) {
+  return envoyer(action, a.v, ROTATION_MAX_DEG, "deg", raison);
 }
 
 }  // namespace
@@ -48,23 +55,26 @@ bool tourner(const char *nom, Degres a, const char *raison) {
 // Les six ordres. Ils se ressemblent beaucoup, et c'est voulu : dans le reste
 // du programme, on peut écrire allerADroite(...), qui se lit comme une phrase.
 bool allerADroite(Mm distance, const char *raison) {
-  return deplacer("allerADroite", distance, raison);
+  return deplacer(Action::AllerADroite, distance, raison);
 }
 bool allerAGauche(Mm distance, const char *raison) {
-  return deplacer("allerAGauche", distance, raison);
+  return deplacer(Action::AllerAGauche, distance, raison);
 }
-bool avancer(Mm distance, const char *raison) { return deplacer("avancer", distance, raison); }
-bool reculer(Mm distance, const char *raison) { return deplacer("reculer", distance, raison); }
+bool avancer(Mm distance, const char *raison) {
+  return deplacer(Action::Avancer, distance, raison);
+}
+bool reculer(Mm distance, const char *raison) {
+  return deplacer(Action::Reculer, distance, raison);
+}
 bool tournerADroite(Degres angle, const char *raison) {
-  return tourner("tournerADroite", angle, raison);
+  return tourner(Action::TournerADroite, angle, raison);
 }
 bool tournerAGauche(Degres angle, const char *raison) {
-  return tourner("tournerAGauche", angle, raison);
+  return tourner(Action::TournerAGauche, angle, raison);
 }
 
 // Fait le lien entre la décision (un Ordre) et la bonne fonction ci-dessus.
 bool executer(const sequence::Ordre &ordre) {
-  using sequence::Action;
   switch (ordre.action) {
     case Action::AllerADroite: return allerADroite(ordre.mm, ordre.raison);
     case Action::AllerAGauche: return allerAGauche(ordre.mm, ordre.raison);
@@ -78,6 +88,19 @@ bool executer(const sequence::Ordre &ordre) {
     case Action::Abandon: return false;
   }
   return false;
+}
+
+void annoncerFin(Action action, const char *raison) {
+  if (!messages::debugActif()) {
+    robot::annoncerFin(action, raison);
+    return;
+  }
+  messages::envoyerOrdre(sequence::nomAction(action), 0.0f, "", raison);
+  if (action == Action::Abandon) {
+    messages::attention("ABANDON : %s", raison);
+  } else {
+    messages::info("EN PLACE : %s", raison);
+  }
 }
 
 }  // namespace mouvements

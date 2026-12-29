@@ -15,11 +15,11 @@
 #include <string.h>
 
 #include "capteurs.hpp"
+#include "ligne.hpp"
 
 namespace messages {
 namespace {  // privé à ce fichier
 
-constexpr uint8_t LONGUEUR_COMMANDE = 32;    // place pour un mot reçu
 constexpr uint8_t LONGUEUR_TEXTE = 160;      // place pour un message envoyé
 // On lit au plus 64 lettres par tour : même si la page en envoyait sans arrêt,
 // le reste du programme continuerait à tourner.
@@ -27,9 +27,7 @@ constexpr uint8_t OCTETS_MAX_PAR_TOUR = 64;
 
 bool actif = false;             // le debug, coupé par défaut
 uint32_t dernierSigne_ms = 0;   // dernière nouvelle de la page
-char ligne[LONGUEUR_COMMANDE];  // commande en cours de réception
-uint8_t longueur = 0;           // combien de lettres on a déjà reçues
-bool tropLongue = false;        // le mot reçu ne tient pas dans "ligne"
+ligne::Ligne recu = {};         // le mot en cours de réception
 uint32_t numeroMesure = 0;      // 1, 2, 3... pour repérer une mesure perdue
 
 // Transforme un mot reçu ("mouvement_fait") en Commande.
@@ -98,29 +96,16 @@ Commande recevoir() {
     return Commande::DebugNon;
   }
   for (uint8_t i = 0; i < OCTETS_MAX_PAR_TOUR && Serial.available() > 0; i++) {
-    // Les lettres arrivent une par une. On les range dans "ligne" jusqu'au
-    // retour à la ligne (\n), qui veut dire "le mot est fini".
+    // Les lettres arrivent une par une. ligne.cpp les range à la suite, et nous
+    // dit quand le mot est fini.
     const int octet = Serial.read();
     if (octet < 0) {
       break;
     }
-    if (octet != '\n') {
-      if (octet == '\r') {
-        continue;
-      }
-      if (longueur < LONGUEUR_COMMANDE - 1) {
-        ligne[longueur] = static_cast<char>(octet);
-        longueur++;
-      } else {
-        tropLongue = true;  // ligne trop longue : elle sera jetée en entier
-      }
+    if (!ligne::ajouter(recu, static_cast<uint8_t>(octet))) {
       continue;
     }
-    // Le mot est complet. En C, un texte se termine toujours par un zéro.
-    ligne[longueur] = '\0';
-    const Commande commande = tropLongue ? Commande::Aucune : comprendre(ligne);
-    longueur = 0;
-    tropLongue = false;
+    const Commande commande = comprendre(recu.texte);
     if (commande == Commande::Aucune) {
       continue;
     }

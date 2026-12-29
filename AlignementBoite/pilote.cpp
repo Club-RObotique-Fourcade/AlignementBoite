@@ -7,29 +7,43 @@
  */
 #include "pilote.hpp"
 
+#include <Arduino.h>
+
 #include "alignement.hpp"
 #include "capteurs.hpp"
 #include "messages.hpp"
 #include "mouvements.hpp"
+#include "robot.hpp"
 #include "sequence.hpp"
 
 namespace pilote {
 namespace {  // privé à ce fichier
 
-// Où en est-on ? Le programme est toujours dans UNE de ces trois phases :
+// Où en est-on ? Le programme est toujours dans UNE de ces quatre phases :
+//
+//   Repos ------ CHERCHER ------> Mesure
 //
 //   Mesure ---- ordre donné ----> AttendMouvement
 //     ^                                  |
 //     +------- "mouvement fait" ---------+
 //     |
-//     +---- en place, ou abandon --> Termine (jusqu'à "recommencer")
+//     +---- en place, ou abandon --> Termine (jusqu'au prochain CHERCHER)
+//
+// STOP ramène toujours au Repos.
 enum class Phase : uint8_t {
+  Repos,             // personne n'a rien demandé, on ne donne AUCUN ordre
   Mesure,            // on mesure pour décider le prochain ordre
   AttendMouvement,   // un ordre est donné, on attend qu'il soit fini
   Termine,           // en place, ou boîte abandonnée
 };
 
-Phase phase = Phase::Mesure;
+Phase phase = Phase::Repos;
+uint32_t debutAttente_ms = 0;  // depuis quand on est dans cette phase
+
+// Pourquoi on n'a encore rien pu décider. Vaut SANS_MESURE tant qu'aucune mesure
+// n'est arrivée.
+constexpr const char *SANS_MESURE = "pas de mesure des capteurs";
+const char *raisonAttente = SANS_MESURE;
 
 // Ce que sequence.cpp doit retenir d'une mesure à l'autre (nombre de reculs...)
 sequence::Memoire memoire = {};
@@ -48,6 +62,7 @@ bool referenceDemandee = false;
 // Le nom de la phase en texte, pour la page.
 const char *nomPhase() {
   switch (phase) {
+    case Phase::Repos: return "Repos";
     case Phase::Mesure: return "Mesure";
     case Phase::AttendMouvement: return "AttendMouvement";
     case Phase::Termine: return "Termine";
@@ -55,41 +70,66 @@ const char *nomPhase() {
   return "Inconnue";
 }
 
+// Change de phase, et relance le chronomètre des délais.
+void passerA(Phase nouvelle) {
+  phase = nouvelle;
+  debutAttente_ms = millis();
+  raisonAttente = SANS_MESURE;
+}
+
+// true si une recherche est en cours.
+bool rechercheEnCours() { return phase == Phase::Mesure || phase == Phase::AttendMouvement; }
+
 // Repart de zéro, comme si on arrivait devant une nouvelle boîte.
-void recommencer() {
-  phase = Phase::Mesure;
+void chercher() {
   memoire = sequence::Memoire{};
   capteurs::recommencerMesure();
+  passerA(Phase::Mesure);
   messages::info("nouvelle recherche de boîte");
 }
 
+// Le mouvement demandé est terminé : on peut remesurer.
+// Renvoie false si on n'attendait aucun mouvement.
+[[nodiscard]] bool mouvementFait() {
+  if (phase != Phase::AttendMouvement) {
+    return false;
+  }
+  // Les trames prises pendant que le banc bougeait mélangent plusieurs
+  // positions, comme une photo floue : on les jette avant de remesurer.
+  capteurs::recommencerMesure();
+  passerA(Phase::Mesure);
+  return true;
+}
+
 // Fait ce que la page demande quand on clique sur un bouton.
-void traiterCommande(messages::Commande commande) {
+void traiterPage(messages::Commande commande) {
   using messages::Commande;
   switch (commande) {
     case Commande::Aucune:
-    case Commande::DebugNon:
       return;
-    // La page vient de se connecter : on se présente, et on repart de zéro.
+    // La page vient de se connecter : elle prend la place du robot. S'il était en
+    // pleine recherche, on le prévient, sinon il attendrait pour rien.
     case Commande::DebugOui:
-      messages::envoyerConfig();
-      messages::info("debug activé, montage %s", MONTAGE_ACTIF.nom);
-      recommencer();
-      return;
-    // Le bouton "Mouvement fait". On ne l'accepte que si on attendait vraiment
-    // un mouvement.
-    case Commande::MouvementFait:
-      if (phase != Phase::AttendMouvement) {
-        messages::attention("aucun mouvement en attente");
-        return;
+      if (rechercheEnCours()) {
+        robot::annoncerFin(sequence::Action::Abandon, "page de debug connectée");
       }
-      // Les trames prises pendant que le banc bougeait mélangent plusieurs
-      // positions, comme une photo floue : on les jette avant de remesurer.
-      capteurs::recommencerMesure();
-      phase = Phase::Mesure;
+      messages::envoyerConfig();
+      messages::info("debug activé, montage %s, la page joue le robot", MONTAGE_ACTIF.nom);
+      chercher();
+      return;
+    // La page est partie : on rend la place au vrai robot.
+    case Commande::DebugNon:
+      referenceDemandee = false;
+      passerA(Phase::Repos);
+      robot::repondre(robot::Reponse::Pret, "");
+      return;
+    case Commande::MouvementFait:
+      if (!mouvementFait()) {
+        messages::attention("aucun mouvement en attente");
+      }
       return;
     case Commande::Recommencer:
-      recommencer();
+      chercher();
       return;
     // On ne prend pas la référence tout de suite : on attend une mesure toute
     // neuve. Elle sera enregistrée dans tour().
@@ -101,6 +141,63 @@ void traiterCommande(messages::Commande commande) {
       reference = Reference{Degres{0.0f}, Mm{0.0f}};
       messages::info("référence effacée");
       return;
+  }
+}
+
+// Fait ce que le robot demande par les fils Rx et Tx.
+void traiterRobot(robot::Commande commande) {
+  using robot::Commande;
+  using robot::Reponse;
+  if (commande == Commande::Aucune) {
+    return;
+  }
+  // La page a pris sa place. On le lui dit, pour qu'il n'attende pas un ordre
+  // qui ne viendra jamais.
+  if (messages::debugActif()) {
+    messages::attention("le robot a parlé, mais c'est la page qui joue son rôle");
+    robot::annoncerFin(sequence::Action::Abandon, "page de debug connectée");
+    return;
+  }
+  switch (commande) {
+    case Commande::Aucune:
+      return;
+    case Commande::Chercher:
+      robot::repondre(Reponse::Recherche, "");
+      chercher();
+      return;
+    case Commande::MouvementFait:
+      if (!mouvementFait()) {
+        robot::repondre(Reponse::Erreur, "aucun mouvement en attente");
+      }
+      return;
+    case Commande::Stop:
+      passerA(Phase::Repos);
+      robot::repondre(Reponse::Stoppe, "");
+      return;
+    case Commande::Inconnue:
+      robot::repondre(Reponse::Erreur, "mot inconnu");
+      return;
+  }
+}
+
+// Termine la recherche, et le dit au robot (ou à la page).
+void finir(sequence::Action action, const char *raison) {
+  mouvements::annoncerFin(action, raison);
+  passerA(Phase::Termine);
+}
+
+// Abandonne si le robot ne répond plus, si les capteurs ne mesurent plus, ou
+// s'il n'y a pas de boîte.
+void surveillerDelais() {
+  // Avec la page, c'est un humain qui pousse le banc : il a tout son temps.
+  if (messages::debugActif()) {
+    return;
+  }
+  const uint32_t attente_ms = millis() - debutAttente_ms;
+  if (phase == Phase::AttendMouvement && attente_ms > DELAI_MOUVEMENT_MS) {
+    finir(sequence::Action::Abandon, "pas de FAIT reçu");
+  } else if (phase == Phase::Mesure && attente_ms > DELAI_MESURE_MS) {
+    finir(sequence::Action::Abandon, raisonAttente);
   }
 }
 
@@ -122,18 +219,15 @@ void enregistrerReference(alignement::Etat etat, const alignement::Resultat &res
 void deciderEtAgir(alignement::Etat etat, const alignement::Resultat &resultat) {
   const sequence::Ordre ordre = sequence::decider(memoire, etat, resultat);
   switch (ordre.action) {
+    // Rien de clair : on refait une mesure. Le chronomètre, lui, continue : si ça
+    // dure, surveillerDelais() abandonnera en donnant cette raison.
     case sequence::Action::Attendre:
       messages::info("%s", ordre.raison);
+      raisonAttente = ordre.raison;
       return;
     case sequence::Action::EnPlace:
-      messages::info("EN PLACE : %s", ordre.raison);
-      messages::envoyerOrdre("enPlace", 0.0f, "", ordre.raison);
-      phase = Phase::Termine;
-      return;
     case sequence::Action::Abandon:
-      messages::attention("ABANDON : %s", ordre.raison);
-      messages::envoyerOrdre("abandon", 0.0f, "", ordre.raison);
-      phase = Phase::Termine;
+      finir(ordre.action, ordre.raison);
       return;
     // Tous les vrais mouvements : on donne l'ordre UNE fois, puis on attend.
     case sequence::Action::AllerADroite:
@@ -143,7 +237,10 @@ void deciderEtAgir(alignement::Etat etat, const alignement::Resultat &resultat) 
     case sequence::Action::Avancer:
     case sequence::Action::Reculer:
       if (mouvements::executer(ordre)) {
-        phase = Phase::AttendMouvement;
+        passerA(Phase::AttendMouvement);
+      } else {
+        // Ordre refusé par les garde-fous : le calcul a donné n'importe quoi.
+        finir(sequence::Action::Abandon, "ordre impossible");
       }
       return;
   }
@@ -152,9 +249,11 @@ void deciderEtAgir(alignement::Etat etat, const alignement::Resultat &resultat) 
 }  // namespace
 
 void tour() {
-  // ÉTAPE 1 : écouter la page, puis les capteurs.
-  traiterCommande(messages::recevoir());
+  // ÉTAPE 1 : écouter la page, le robot, puis les capteurs.
+  traiterPage(messages::recevoir());
+  traiterRobot(robot::recevoir());
   capteurs::tour();
+  surveillerDelais();
 
   // ÉTAPE 2 : a-t-on une mesure complète ? Il faut 1 seconde pour en faire une,
   // donc presque toujours la réponse est non, et on s'arrête là pour ce tour.
@@ -181,10 +280,9 @@ void tour() {
   // permet de voir bouger la boîte en direct dans la page.
   messages::envoyerMesure(mesure, etat, resultat, nomPhase());
 
-  // ÉTAPE 5 : décider et agir, mais seulement si c'est le moment. Pendant un
-  // mouvement on ne décide rien, et si la page n'écoute pas non plus :
-  // personne ne recevrait l'ordre.
-  if (phase == Phase::Mesure && messages::debugActif()) {
+  // ÉTAPE 5 : décider et agir, mais seulement si c'est le moment. Au repos ou
+  // pendant un mouvement, on ne décide rien.
+  if (phase == Phase::Mesure) {
     deciderEtAgir(etat, resultat);
   }
 }
