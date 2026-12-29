@@ -2,7 +2,7 @@
  * messages.hpp : PARLER AVEC LA PAGE DE DEBUG, par le câble USB.
  *
  * Quand la page est connectée, elle joue le rôle du robot : c'est elle qui reçoit
- * les ordres et qui répond "mouvement fait". Voir aussi robot.hpp.
+ * les ordres et qui répond FAIT, avec les mêmes mots que lui. Voir robot.hpp.
  *
  * Le debug est coupé par défaut : la carte n'envoie alors rien du tout.
  * La page envoie "debug_true" chaque seconde. Si elle se tait 3 secondes
@@ -24,7 +24,7 @@ enum class Commande : uint8_t {
   DebugOui,
   DebugNon,
   MouvementFait,
-  Recommencer,
+  Chercher,
   Reference,
   EffacerReference,
 };
@@ -56,5 +56,7 @@ void envoyerMesure(const alignement::Mesure &mesure, alignement::Etat etat,
 // Une trame brute (64 cases), avant le tri. Sert aux fichiers d'essai.
 void envoyerTrame(uint8_t cote, const filtre::Echantillon *cases);
 void envoyerOrdre(const char *nom, float valeur, const char *unite, const char *raison);
+// Le texte exact qui partirait sur le fil Tx vers le robot.
+void envoyerTrameRobot(const char *trame);
 
 }  // namespace messages

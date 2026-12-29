@@ -30,6 +30,7 @@
  * traduire pour ses roues.
  *
  * Quand la page de debug est connectée, c'est ELLE qui joue le rôle du robot.
+ * Elle dit et reçoit exactement les mêmes mots, affichés dans sa case "Trames".
  * Le vrai robot est alors mis de côté : à deux, ils se contrediraient.
  */
 #pragma once
@@ -61,6 +62,8 @@ void demarrer();
 // Lit ce que le robot a envoyé. À appeler à chaque tour de loop().
 [[nodiscard]] Commande recevoir();
 
+// Les trois fonctions suivantes parlent au robot, ou à la page si elle est là.
+
 // Envoie une réponse. "raison" peut être vide ("").
 void repondre(Reponse reponse, const char *raison);
 
@@ -69,5 +72,8 @@ void donnerOrdre(sequence::Action action, float valeur);
 
 // Annonce la fin de la recherche : EnPlace ou Abandon.
 void annoncerFin(sequence::Action action, const char *raison);
+
+// Dit au VRAI robot que la page a pris sa place : inutile qu'il attende.
+void mettreDeCote();
 
 }  // namespace robot

@@ -1,7 +1,7 @@
 /*
  * messages.cpp : PARLER AVEC LA PAGE, en détail.
  *
- * Dans un sens, la page envoie des mots simples, comme "mouvement_fait".
+ * Dans un sens, la page envoie des mots simples, comme "FAIT".
  * Dans l'autre, la carte répond par des lignes JSON. Le JSON est une façon
  * d'écrire des données que tous les langages savent lire :
  *     {"nom":"avancer","valeur":60.0}
@@ -30,7 +30,7 @@ uint32_t dernierSigne_ms = 0;   // dernière nouvelle de la page
 ligne::Ligne recu = {};         // le mot en cours de réception
 uint32_t numeroMesure = 0;      // 1, 2, 3... pour repérer une mesure perdue
 
-// Transforme un mot reçu ("mouvement_fait") en Commande.
+// Transforme un mot reçu ("FAIT") en Commande.
 // Pour ajouter un bouton à la page : une ligne de plus dans ce tableau, une
 // Commande de plus dans messages.hpp, et un cas de plus dans pilote.cpp.
 Commande comprendre(const char *texte) {
@@ -41,8 +41,8 @@ Commande comprendre(const char *texte) {
   static constexpr Mot MOTS[] = {
       {"debug_true", Commande::DebugOui},
       {"debug_false", Commande::DebugNon},
-      {"mouvement_fait", Commande::MouvementFait},
-      {"recommencer", Commande::Recommencer},
+      {"CHERCHER", Commande::Chercher},       // les deux mêmes mots que le robot
+      {"FAIT", Commande::MouvementFait},
       {"reference", Commande::Reference},
       {"effacer_reference", Commande::EffacerReference},
   };
@@ -248,6 +248,14 @@ void envoyerOrdre(const char *nom, float valeur, const char *unite, const char *
                 "\"raison\":\"%s\"}\n",
                 static_cast<unsigned long>(millis()), nom, static_cast<double>(valeur), unite,
                 raison);
+}
+
+void envoyerTrameRobot(const char *trame) {
+  if (!actif) {
+    return;
+  }
+  Serial.printf("{\"t\":\"robot\",\"ms\":%lu,\"m\":\"%s\"}\n",
+                static_cast<unsigned long>(millis()), trame);
 }
 
 }  // namespace messages

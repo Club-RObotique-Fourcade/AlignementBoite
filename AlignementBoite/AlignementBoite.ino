@@ -4,6 +4,7 @@
  * But       : Dire au robot comment se placer face à une boîte pour la prendre :
  *             tourner, aller à droite ou à gauche, avancer, reculer.
  *
+ * 8.3.0  29/12/2026  La page montre les vraies trames échangées avec le robot
  * 8.2.0  29/12/2026  Référence du montage gardée dans config.h
  * 8.1.0  29/12/2026  Page de debug : un seul bouton pour enregistrer un essai
  * 8.0.1  28/12/2026  Fichiers rangés dans des dossiers, aucun changement de calcul
@@ -17,7 +18,7 @@
  *                    mur derrière la boîte, suite de mouvements, page de debug
  * 6.0.0  22/12/2026  Calcul de l'angle et du décalage avec les deux capteurs
  *
- * Signature : 1ea520c0cd75
+ * Signature : fef000c2f395
  */
 
 /*

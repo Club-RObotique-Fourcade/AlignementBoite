@@ -1,8 +1,8 @@
 /*
  * mouvements.cpp : DONNER LES ORDRES, en détail.
  *
- * Toutes les fonctions finissent dans envoyer(), juste en dessous. C'est le seul
- * endroit qui choisit entre le vrai robot et la page.
+ * Toutes les fonctions finissent dans envoyer(), juste en dessous. C'est robot.cpp
+ * qui choisit ensuite entre le vrai robot et la page.
  */
 #include "mouvements.hpp"
 
@@ -29,13 +29,11 @@ bool envoyer(Action action, float valeur, float maximum, const char *unite, cons
     messages::erreur("%s refusé : valeur %.1f %s", nom, static_cast<double>(valeur), unite);
     return false;
   }
-  // Pas de page connectée : l'ordre part vers le vrai robot.
-  if (!messages::debugActif()) {
-    robot::donnerOrdre(action, valeur);
-    return true;
-  }
-  // La page est là, elle joue le robot. On lui envoie l'ordre une fois pour
-  // dessiner la flèche, et une fois en texte pour la liste des messages.
+  // La vraie trame, pour le robot ou pour la page qui joue son rôle.
+  robot::donnerOrdre(action, valeur);
+  // Et de quoi faire joli dans la page : une fois pour dessiner la flèche, une
+  // fois en texte pour la liste des messages. Sans page, ces deux lignes ne font
+  // rien.
   messages::envoyerOrdre(nom, valeur, unite, raison);
   messages::info("%s %.1f %s (%s)", nom, static_cast<double>(valeur), unite, raison);
   return true;
@@ -91,10 +89,7 @@ bool executer(const sequence::Ordre &ordre) {
 }
 
 void annoncerFin(Action action, const char *raison) {
-  if (!messages::debugActif()) {
-    robot::annoncerFin(action, raison);
-    return;
-  }
+  robot::annoncerFin(action, raison);
   messages::envoyerOrdre(sequence::nomAction(action), 0.0f, "", raison);
   if (action == Action::Abandon) {
     messages::attention("ABANDON : %s", raison);

@@ -7,7 +7,7 @@ Projet du club de robotique **CROF** (lycée Marie-Madeleine Fourcade, Gardanne)
 ![Le banc vu de dessus : deux capteurs tournés vers l'extérieur, face à la boîte](docs/banc.svg)
 
 > [!WARNING]
-> **Version 8.2.0 : en cours d'essai.** Premier essai réussi sur le banc le 29/12/2026. La liaison avec le vrai robot n'a pas encore été essayée.
+> **Version 8.3.0 : en cours d'essai.** Premier essai réussi sur le banc le 29/12/2026. La liaison avec le vrai robot n'a pas encore été essayée.
 
 ## 💡 L'idée
 
@@ -40,7 +40,7 @@ Droite et gauche sont toujours données **face à la boîte**. C'est le robot qu
 **3. Regarder** : ouvrir `AlignementBoite/page/page_debug.html` avec **Chrome ou Edge** sur un ordinateur, cliquer sur « Connecter la carte », et poser une boîte devant le banc.
 
 > [!TIP]
-> Tant que la page est connectée, c'est **elle** qui joue le rôle du robot. Elle affiche le mouvement à faire, tu déplaces le banc à la main, puis tu cliques sur « Mouvement fait ».
+> Tant que la page est connectée, c'est **elle** qui joue le rôle du robot. Elle affiche le mouvement à faire, tu déplaces le banc à la main, puis tu cliques sur « Mouvement fait ». La case « Trames » montre les vrais mots échangés, les mêmes qu'avec le robot.
 
 ## 🔌 Câblage
 
@@ -197,7 +197,7 @@ Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et 
 - **`junior`** : ce programme. La carte ne fait que l'alignement et parle à une Pico par Rx/Tx.
 - **`senior`** : à venir. La carte fera aussi autre chose et parlera à un Raspberry Pi 5 en I2C.
 
-Chaque version a son étiquette (`v8.2.0`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
+Chaque version a son étiquette (`v8.3.0`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
 
 ## 👥 Auteurs
 

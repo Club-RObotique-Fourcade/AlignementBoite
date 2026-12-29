@@ -111,12 +111,12 @@ void traiterPage(messages::Commande commande) {
     // pleine recherche, on le prévient, sinon il attendrait pour rien.
     case Commande::DebugOui:
       if (rechercheEnCours()) {
-        robot::annoncerFin(sequence::Action::Abandon, "page de debug connectée");
+        robot::mettreDeCote();
       }
       messages::envoyerConfig();
       messages::info("debug activé, montage %s, la page joue le robot", MONTAGE_ACTIF.nom);
       direReference();
-      chercher();
+      passerA(Phase::Repos);  // comme le robot, la page doit dire CHERCHER
       return;
     // La page est partie : on rend la place au vrai robot.
     case Commande::DebugNon:
@@ -126,10 +126,11 @@ void traiterPage(messages::Commande commande) {
       return;
     case Commande::MouvementFait:
       if (!mouvementFait()) {
-        messages::attention("aucun mouvement en attente");
+        robot::repondre(robot::Reponse::Erreur, "aucun mouvement en attente");
       }
       return;
-    case Commande::Recommencer:
+    case Commande::Chercher:
+      robot::repondre(robot::Reponse::Recherche, "");
       chercher();
       return;
     // On ne prend pas la référence tout de suite : on attend une mesure toute
@@ -156,7 +157,7 @@ void traiterRobot(robot::Commande commande) {
   // qui ne viendra jamais.
   if (messages::debugActif()) {
     messages::attention("le robot a parlé, mais c'est la page qui joue son rôle");
-    robot::annoncerFin(sequence::Action::Abandon, "page de debug connectée");
+    robot::mettreDeCote();
     return;
   }
   switch (commande) {

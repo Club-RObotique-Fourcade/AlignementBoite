@@ -8,9 +8,11 @@
 #include "robot.hpp"
 
 #include <Arduino.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "ligne.hpp"
+#include "messages.hpp"
 
 namespace robot {
 namespace {  // privé à ce fichier
@@ -20,6 +22,9 @@ constexpr uint8_t OCTETS_MAX_PAR_TOUR = 64;
 // Pendant qu'on démarre un capteur (2 à 3 s), on n'écoute pas. Les lettres
 // attendent alors dans une file : on la prend assez grande.
 constexpr size_t FILE_ATTENTE = 128;
+
+// Place pour une trame envoyée. La plus longue fait une cinquantaine de lettres.
+constexpr size_t LONGUEUR_TRAME = 96;
 
 ligne::Ligne recu = {};
 
@@ -64,9 +69,21 @@ const char *motAction(sequence::Action action) {
   return "ERREUR";
 }
 
+// Toutes les trames passent par ici. C'est le même texte dans les deux cas :
+// seul le câble change (Tx pour le robot, USB pour la page).
+void envoyerTrame(const char *trame) {
+  if (messages::debugActif()) {
+    messages::envoyerTrameRobot(trame);
+  } else {
+    Serial1.printf("%s\n", trame);
+  }
+}
+
 // Un mot, puis la raison s'il y en a une.
 void envoyer(const char *mot, const char *raison) {
-  Serial1.printf("%s%s%s\n", mot, raison[0] == '\0' ? "" : " ", raison);
+  char trame[LONGUEUR_TRAME];
+  snprintf(trame, sizeof(trame), "%s%s%s", mot, raison[0] == '\0' ? "" : " ", raison);
+  envoyerTrame(trame);
 }
 
 }  // namespace
@@ -101,12 +118,16 @@ Commande recevoir() {
 void repondre(Reponse reponse, const char *raison) { envoyer(motReponse(reponse), raison); }
 
 void donnerOrdre(sequence::Action action, float valeur) {
-  Serial1.printf("%s %.1f\n", motAction(action), static_cast<double>(valeur));
+  char trame[LONGUEUR_TRAME];
+  snprintf(trame, sizeof(trame), "%s %.1f", motAction(action), static_cast<double>(valeur));
+  envoyerTrame(trame);
 }
 
 void annoncerFin(sequence::Action action, const char *raison) {
   // EN_PLACE se suffit à lui-même. Pour un abandon, on dit pourquoi.
   envoyer(motAction(action), action == sequence::Action::Abandon ? raison : "");
 }
+
+void mettreDeCote() { Serial1.print("ABANDON page de debug connectée\n"); }
 
 }  // namespace robot
