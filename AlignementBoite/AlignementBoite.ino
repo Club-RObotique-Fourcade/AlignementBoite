@@ -4,6 +4,7 @@
  * But       : Dire au robot comment se placer face à une boîte pour la prendre :
  *             tourner, aller à droite ou à gauche, avancer, reculer.
  *
+ * 8.0.1  28/12/2026  Fichiers rangés dans des dossiers, aucun changement de calcul
  * 8.0.0  28/12/2026  Liaison avec la Pico du robot junior (Rx/Tx). La page de
  *                    debug joue le rôle du robot quand elle est connectée
  * 7.2.1  28/12/2026  Commentaires et noms plus clairs, aucun changement de calcul
@@ -14,21 +15,35 @@
  *                    mur derrière la boîte, suite de mouvements, page de debug
  * 6.0.0  22/12/2026  Calcul de l'angle et du décalage avec les deux capteurs
  *
- * Signature : f9006599ecf3
+ * Signature : 14c43fca40e7
  */
 
 /*
  * PAR OÙ COMMENCER ?
- *   config.h       tous les réglages (le seul fichier à modifier d'habitude)
- *   pilote.cpp     le chef d'orchestre, à lire en premier
- *   capteurs.cpp   lire les capteurs
- *   filtre.cpp     trier les mesures (enlever les valeurs folles)
- *   alignement.cpp les calculs (angle, décalage, distance)
- *   sequence.cpp   choisir le prochain mouvement
- *   mouvements.cpp donner l'ordre, au robot ou à la page
- *   robot.cpp      parler avec le robot (fils Rx et Tx)
- *   messages.cpp   parler avec la page page_debug.html (câble USB)
- *   ligne.cpp      reconstituer un mot reçu lettre par lettre
+ *
+ *   AlignementBoite.ino      ce fichier : le démarrage, et la boucle
+ *   src/                     tout le code (Arduino impose ce nom de dossier)
+ *     reglages/
+ *       config.h             TOUS les réglages (le seul à modifier d'habitude)
+ *       unites.hpp           les millimètres et les degrés
+ *     pilotage/
+ *       pilote.cpp           le chef d'orchestre, à lire en premier
+ *       mouvements.cpp       donner l'ordre, au robot ou à la page
+ *     capteurs/
+ *       capteurs.cpp         lire les capteurs
+ *     calculs/
+ *       filtre.cpp           trier les mesures (enlever les valeurs folles)
+ *       alignement.cpp       les calculs (angle, décalage, distance)
+ *       sequence.cpp         choisir le prochain mouvement
+ *     liaisons/
+ *       robot.cpp            parler avec le robot (fils Rx et Tx)
+ *       messages.cpp         parler avec la page de debug (câble USB)
+ *       ligne.cpp            reconstituer un mot reçu lettre par lettre
+ *   page/
+ *     page_debug.html        la page de debug, à ouvrir avec Chrome ou Edge
+ *
+ * Dans les #include, "../" veut dire "remonte d'un dossier". Par exemple
+ * "../calculs/filtre.hpp" : je remonte, puis j'entre dans calculs.
  *
  * Chaque partie a deux fichiers : le .hpp dit À QUOI ELLE SERT et comment s'en
  * servir, le .cpp montre COMMENT ELLE FAIT. Lis toujours le .hpp en premier.
@@ -50,11 +65,11 @@
  *                    peut échouer, il faut regarder
  *   x ? a : b        si x est vrai alors a, sinon b
  */
-#include "capteurs.hpp"
-#include "config.h"
-#include "messages.hpp"
-#include "pilote.hpp"
-#include "robot.hpp"
+#include "src/capteurs/capteurs.hpp"
+#include "src/reglages/config.h"
+#include "src/liaisons/messages.hpp"
+#include "src/pilotage/pilote.hpp"
+#include "src/liaisons/robot.hpp"
 
 // setup() est appelée une seule fois, à l'allumage.
 void setup() {

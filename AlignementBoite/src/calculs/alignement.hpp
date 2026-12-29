@@ -22,7 +22,7 @@
 
 #include <stdint.h>
 
-#include "config.h"
+#include "../reglages/config.h"
 
 namespace alignement {
 

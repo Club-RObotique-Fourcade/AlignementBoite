@@ -34,7 +34,7 @@
  */
 #pragma once
 
-#include "sequence.hpp"
+#include "../calculs/sequence.hpp"
 
 namespace robot {
 

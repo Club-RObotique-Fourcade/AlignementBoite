@@ -6,8 +6,8 @@
  */
 #include "mouvements.hpp"
 
-#include "messages.hpp"
-#include "robot.hpp"
+#include "../liaisons/messages.hpp"
+#include "../liaisons/robot.hpp"
 
 namespace mouvements {
 namespace {  // privé à ce fichier

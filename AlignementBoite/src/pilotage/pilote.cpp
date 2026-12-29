@@ -9,12 +9,12 @@
 
 #include <Arduino.h>
 
-#include "alignement.hpp"
-#include "capteurs.hpp"
-#include "messages.hpp"
+#include "../calculs/alignement.hpp"
+#include "../capteurs/capteurs.hpp"
+#include "../liaisons/messages.hpp"
 #include "mouvements.hpp"
-#include "robot.hpp"
-#include "sequence.hpp"
+#include "../liaisons/robot.hpp"
+#include "../calculs/sequence.hpp"
 
 namespace pilote {
 namespace {  // privé à ce fichier

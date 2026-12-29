@@ -10,7 +10,7 @@
  */
 #pragma once
 
-#include "alignement.hpp"
+#include "../calculs/alignement.hpp"
 
 namespace capteurs {
 

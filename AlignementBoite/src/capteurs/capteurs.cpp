@@ -13,8 +13,8 @@
 #include <Wire.h>
 #include <vl53l8cx.h>
 
-#include "filtre.hpp"
-#include "messages.hpp"
+#include "../calculs/filtre.hpp"
+#include "../liaisons/messages.hpp"
 
 namespace capteurs {
 namespace {  // privé à ce fichier

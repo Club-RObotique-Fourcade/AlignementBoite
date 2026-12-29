@@ -1,0 +1,194 @@
+# 📦 AlignementBoite
+
+**Aider un robot à se placer pile en face d'une boîte en carton, avec deux capteurs de distance.**
+
+Projet du club de robotique **CROF** (lycée Marie-Madeleine Fourcade, Gardanne) pour la Coupe de France de Robotique 2027.
+
+![Le banc vu de dessus : deux capteurs tournés vers l'extérieur, face à la boîte](docs/banc.svg)
+
+> [!WARNING]
+> **Version 8.0.1 : pas encore essayée sur les vrais capteurs.** Elle marche en simulation. La suite se passe sur le banc.
+
+## 💡 L'idée
+
+Pour attraper une boîte, le robot doit être bien en face, centré et à la bonne distance. Deux capteurs VL53L8 regardent la boîte. Chacun mesure **64 distances d'un coup**, dans une grille de 8 × 8.
+
+Le programme en déduit où est la boîte, puis donne **un seul mouvement à la fois** :
+
+```mermaid
+flowchart LR
+    A["📏 Mesurer<br/>10 images, 1 seconde"] --> B["🧹 Trier<br/>jeter les valeurs folles"]
+    B --> C["📐 Calculer<br/>angle, décalage, distance"]
+    C --> D{"Bien placé ?"}
+    D -- non --> E["🤖 Un mouvement"]
+    E -- FAIT --> A
+    D -- oui --> F["✅ EN PLACE"]
+```
+
+Droite et gauche sont toujours données **face à la boîte**. C'est le robot qui traduit pour ses roues.
+
+## 🚀 Démarrer
+
+**1. Installer** dans l'IDE Arduino :
+
+- les cartes **Raspberry Pi Pico/RP2040/RP2350** d'Earle Philhower, en ajoutant cette adresse dans les préférences (« URL de gestionnaire de cartes supplémentaires ») :
+  `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
+- la bibliothèque **STM32duino VL53L8CX**, avec le gestionnaire de bibliothèques.
+
+**2. Ouvrir** `AlignementBoite/AlignementBoite.ino`, choisir la carte **Waveshare RP2040 Zero**, puis téléverser.
+
+**3. Regarder** : ouvrir `AlignementBoite/page/page_debug.html` avec **Chrome ou Edge** sur un ordinateur, cliquer sur « Connecter la carte », et poser une boîte devant le banc.
+
+> [!TIP]
+> Tant que la page est connectée, c'est **elle** qui joue le rôle du robot. Elle affiche le mouvement à faire, tu déplaces le banc à la main, puis tu cliques sur « Mouvement fait ».
+
+## 🔌 Câblage
+
+| Broche RP2040-Zero | Va vers |
+|:---:|---|
+| 0 (Tx) | Rx de la Pico du robot |
+| 1 (Rx) | Tx de la Pico du robot |
+| 4 (SDA), 5 (SCL) | multiplexeur TCA9548A, adresse `0x70` |
+| GND | masse de la Pico : **obligatoire** |
+
+Tous les capteurs ont la même adresse (`0x29`). Le multiplexeur sert d'aiguillage :
+
+| Capteur | Voie du multiplexeur | Broche LPn |
+|---|:---:|:---:|
+| `capteurG_gauche` | 3 | 11 |
+| `capteurG_droite` | 4 | 12 |
+| `capteurD_gauche` | 5 | 10 |
+| `capteurD_droite` | 6 | 9 |
+
+`G` et `D` désignent l'actionneur gauche ou droit du robot. Le programme en lit un seul à la fois, choisi par `ACTIONNEUR_ACTIF`.
+
+## 💬 Parler avec le robot
+
+Des mots simples, un par ligne, à **115200 bauds**.
+
+```mermaid
+sequenceDiagram
+    participant R as 🤖 Robot (Pico)
+    participant C as 📏 Carte capteurs
+    R->>C: CHERCHER
+    C->>R: RECHERCHE
+    C->>R: TOURNER_DROITE 8.0
+    R->>C: FAIT
+    C->>R: AVANCER 80.8
+    R->>C: FAIT
+    C->>R: EN_PLACE
+```
+
+| Le robot dit | Pour |
+|---|---|
+| `CHERCHER` | lancer la recherche |
+| `FAIT` | dire que le mouvement est terminé |
+| `STOP` | tout arrêter |
+
+| La carte répond | Ce que ça veut dire |
+|---|---|
+| `PRET` | je suis disponible, j'attends `CHERCHER` |
+| `RECHERCHE` | bien reçu, je mesure |
+| `DROITE` `GAUCHE` `AVANCER` `RECULER` + nombre | déplacement en **millimètres** |
+| `TOURNER_DROITE` `TOURNER_GAUCHE` + nombre | rotation en **degrés** |
+| `EN_PLACE` | tu peux prendre la boîte |
+| `ABANDON` + raison | je n'y arrive pas, laisse cette boîte |
+| `STOPPE` | bien reçu `STOP` |
+| `ERREUR` + raison | je n'ai pas compris, ou ce n'était pas le moment |
+
+Si `FAIT` n'arrive pas, si aucune boîte n'est visible ou si un capteur tombe en panne, la carte répond `ABANDON` au bout de 10 secondes. Le robot n'attend jamais pour rien.
+
+## ⚙️ Les réglages utiles
+
+Ils sont tous dans `src/reglages/config.h`.
+
+| Réglage | Valeur | À quoi il sert |
+|---|:---:|---|
+| `MONTAGE_ACTIF` | `BANC_235_10` | **à changer quand on déplace les capteurs** : écartement et angle |
+| `ACTIONNEUR_ACTIF` | `Droite` | la paire de capteurs qu'on lit |
+| `DISTANCE_PRISE` | 100 mm | distance finale entre le banc et la boîte |
+| `TOLERANCE_ANGLE` | 2° | en dessous, on ne corrige plus |
+| `TOLERANCE_DECALAGE` | 10 mm | pareil, pour le centrage |
+| `RANGEES_UTILISEES` | 2 | 2, 3 ou 4 rangées de la grille |
+
+> [!NOTE]
+> L'IDE Arduino n'affiche pas les fichiers du dossier `src` en onglets. Ouvre `config.h` avec un autre éditeur (VS Code, Notepad++), enregistre, puis téléverse.
+
+## 🗂️ Où trouver quoi
+
+```
+AlignementBoite/
+├── AlignementBoite.ino     le démarrage, et un petit lexique du C++
+├── src/
+│   ├── reglages/           les réglages, les unités
+│   ├── pilotage/           le chef d'orchestre et les mouvements
+│   ├── capteurs/           lire les deux VL53L8
+│   ├── calculs/            trier, calculer, décider
+│   └── liaisons/           parler avec le robot et avec la page
+└── page/                   la page de debug
+```
+
+**Tu découvres le code ?** Commence par `AlignementBoite.ino`, puis `src/pilotage/pilote.cpp`. Le code est commenté pour être lu.
+
+## 🧪 Faire un essai
+
+1. Pose la boîte et mesure sa **vraie** position à la règle.
+2. Dans la page, remplis « Enregistrer un essai », puis ne touche plus à rien pendant 5 secondes.
+3. Garde le fichier `.json` obtenu : il contient toutes les mesures et permettra d'améliorer le programme.
+
+Pour commencer simple : la boîte bien en face, à 15 cm, sans mur derrière.
+
+## 📋 Où en est-on ?
+
+- [x] Calcul de l'angle, du décalage et de la distance
+- [x] Tri des mesures aberrantes
+- [x] Page de debug et enregistrement des essais
+- [x] Dialogue avec le robot, testé avec un faux robot sur PC
+- [ ] Essais sur le banc avec les vrais capteurs
+- [ ] Essai de la liaison avec la vraie Pico
+- [ ] Programme côté Pico
+- [ ] Capteur du Graal
+
+<details>
+<summary><b>Mesures et valeurs provisoires</b></summary>
+
+**Mesuré le 28/12/2026 sur le banc**
+
+- La lentille est exactement au-dessus de la vis, à 51 mm du dessus du socle.
+- Les trous 210 et 260 sont à 8 mm du bord avant, les trous 235 à 33 mm.
+
+**En simulation (version 8.0.1)**
+
+- 3 000 approches entre 10 et 20 cm : toutes réussies. C'est un calcul sur PC, pas une preuve que le vrai robot fera pareil.
+
+**À régler avec les vrais essais**
+
+- `INCERTITUDE_MAX_MM` (20 mm) : au-delà, une mesure est jetée.
+- `DELAI_MOUVEMENT_MS` et `DELAI_MESURE_MS` (10 s) : l'attente avant `ABANDON`.
+- `colonne0AGauche` : le sens de l'image de chaque capteur.
+
+</details>
+
+## 🛠️ Ça ne marche pas ?
+
+| Problème | À regarder |
+|---|---|
+| « Impossible d'ouvrir la carte » | ferme le moniteur série d'Arduino : un seul programme peut utiliser le câble USB |
+| La page ne propose pas de se connecter | utilise Chrome ou Edge, sur un ordinateur |
+| « le multiplexeur ne répond pas » | les fils SDA et SCL, l'alimentation du TCA9548A |
+| « capteur… ne répond pas » | le câble de ce capteur, et sa voie dans `config.h` |
+| La main passée à gauche s'affiche à droite | change `colonne0AGauche` pour ce capteur |
+| Le robot ne reçoit rien | Tx et Rx croisés ? GND relié ? page de debug fermée ? |
+| `ABANDON page de debug connectée` | normal : ferme la page pour rendre la main au robot |
+| Rien pendant plusieurs secondes au démarrage | normal : chaque capteur met 2 à 3 secondes à démarrer |
+
+## 🌿 Branches et versions
+
+- **`junior`** : ce programme. La carte ne fait que l'alignement et parle à une Pico par Rx/Tx.
+- **`senior`** : à venir. La carte fera aussi autre chose et parlera à un Raspberry Pi 5 en I2C.
+
+Chaque version a son étiquette (`v8.0.1`), et la liste des changements est en haut du fichier `.ino`. La ligne « Signature » à cet endroit ne se modifie pas à la main.
+
+## 👥 Auteurs
+
+Valentin B. et les jeunes du club CROF.

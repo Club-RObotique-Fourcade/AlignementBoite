@@ -14,7 +14,7 @@
 #include <stdarg.h>
 #include <string.h>
 
-#include "capteurs.hpp"
+#include "../capteurs/capteurs.hpp"
 #include "ligne.hpp"
 
 namespace messages {

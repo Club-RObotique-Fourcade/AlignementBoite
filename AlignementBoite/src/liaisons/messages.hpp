@@ -13,8 +13,8 @@
  */
 #pragma once
 
-#include "alignement.hpp"
-#include "filtre.hpp"
+#include "../calculs/alignement.hpp"
+#include "../calculs/filtre.hpp"
 
 namespace messages {
 
