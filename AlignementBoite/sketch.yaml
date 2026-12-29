@@ -1,0 +1,15 @@
+profiles:
+  rp2040zero:
+    fqbn: rp2040:rp2040:waveshare_rp2040_zero:flash=2097152_0,freq=200,opt=Small,os=none,profile=Disabled,rtti=Disabled,stackprotect=Disabled,exceptions=Disabled,dbgport=Disabled,dbglvl=None,usbstack=picosdk,ipbtstack=ipv4only,uploadmethod=default
+    platforms:
+      - platform: rp2040:rp2040 (6.5.0)
+        platform_index_url: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+    libraries:
+      - STM32duino VL53L8CX (2.1.0)
+    port: COM3
+    port_config:
+      baudrate: "115200"
+      lineEnding: "\r\n"
+      bits: "8"
+      parity: none
+      stop_bits: one
