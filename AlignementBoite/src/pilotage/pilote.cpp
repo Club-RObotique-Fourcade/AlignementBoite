@@ -48,15 +48,9 @@ const char *raisonAttente = SANS_MESURE;
 // Ce que sequence.cpp doit retenir d'une mesure à l'autre (nombre de reculs...)
 sequence::Memoire memoire = {};
 
-// La référence, c'est comme la tare d'une balance. On place le banc à la main,
-// parfaitement en face de la boîte. Le programme devrait mesurer 0° et 0 mm,
-// mais il trouve peut-être 0,8° et 3 mm, parce qu'une vis est un peu de travers.
-// On retient ces petites erreurs, et on les retire ensuite de chaque mesure.
-struct Reference {
-  Degres angle;
-  Mm decalage;
-};
-Reference reference = {Degres{0.0f}, Mm{0.0f}};
+// La référence (expliquée dans config.h). Au démarrage, c'est celle du montage.
+// La page peut la remplacer, mais seulement jusqu'à la prochaine coupure.
+Reference reference = MONTAGE_ACTIF.reference;
 bool referenceDemandee = false;
 
 // Le nom de la phase en texte, pour la page.
@@ -101,6 +95,12 @@ void chercher() {
   return true;
 }
 
+// Affiche la référence utilisée dans la page.
+void direReference() {
+  messages::info("référence : angle %.1f deg, décalage %.1f mm",
+                 static_cast<double>(reference.angle.v), static_cast<double>(reference.decalage.v));
+}
+
 // Fait ce que la page demande quand on clique sur un bouton.
 void traiterPage(messages::Commande commande) {
   using messages::Commande;
@@ -115,6 +115,7 @@ void traiterPage(messages::Commande commande) {
       }
       messages::envoyerConfig();
       messages::info("debug activé, montage %s, la page joue le robot", MONTAGE_ACTIF.nom);
+      direReference();
       chercher();
       return;
     // La page est partie : on rend la place au vrai robot.
@@ -138,8 +139,8 @@ void traiterPage(messages::Commande commande) {
       referenceDemandee = true;
       return;
     case Commande::EffacerReference:
-      reference = Reference{Degres{0.0f}, Mm{0.0f}};
-      messages::info("référence effacée");
+      reference = SANS_REFERENCE;
+      messages::info("référence effacée : on voit les mesures sans correction");
       return;
   }
 }
@@ -211,8 +212,8 @@ void enregistrerReference(alignement::Etat etat, const alignement::Resultat &res
     return;
   }
   reference = Reference{resultat.angle, resultat.decalage};
-  messages::info("référence : angle %.1f deg, décalage %.0f mm",
-                 static_cast<double>(resultat.angle.v), static_cast<double>(resultat.decalage.v));
+  direReference();
+  messages::info("pour la garder, recopie ces deux nombres dans config.h");
 }
 
 // Demande quoi faire à sequence.cpp, puis le fait faire par mouvements.cpp.

@@ -12,7 +12,7 @@
 #include "unites.hpp"
 
 // À garder identique à la dernière version du cartouche (fichier .ino)
-constexpr const char *VERSION_PROGRAMME = "8.1.0";
+constexpr const char *VERSION_PROGRAMME = "8.2.0";
 
 /* ------------------------------------------------------------------ */
 /* 1. LE MONTAGE TESTÉ : où sont vissés les capteurs, et leur angle    */
@@ -25,18 +25,32 @@ struct PoseCapteur {
   Degres angle;   // vers la droite (négatif = tourné vers la gauche)
 };
 
+// La référence, c'est comme la tare d'une balance. Le banc est placé parfaitement
+// en face de la boîte : le programme devrait trouver 0° et 0 mm, mais il trouve un
+// petit écart, parce qu'une vis ou un capteur est un peu de travers. On note cet
+// écart ici, et le programme le retire de chaque mesure.
+struct Reference {
+  Degres angle;    // positif = à droite, négatif = à gauche
+  Mm decalage;
+};
+constexpr Reference SANS_REFERENCE{Degres{0.0f}, Mm{0.0f}};
+
 struct Montage {
   const char *nom;
   PoseCapteur gauche;
   PoseCapteur droite;
+  Reference reference;
 };
 
 // Fabrique un montage où les deux capteurs sont en miroir l'un de l'autre.
 // ecartement : valeur gravée à côté du trou. ouverture : angle gravé.
-constexpr Montage symetrique(const char *nom, Mm ecartement, Mm recul, Degres ouverture) {
+// reference : à donner seulement si on l'a mesurée pour ce montage.
+constexpr Montage symetrique(const char *nom, Mm ecartement, Mm recul, Degres ouverture,
+                             Reference reference = SANS_REFERENCE) {
   return Montage{nom,
                  {Mm{-ecartement.v / 2.0f}, recul, Degres{-ouverture.v}},
-                 {Mm{ecartement.v / 2.0f}, recul, ouverture}};
+                 {Mm{ecartement.v / 2.0f}, recul, ouverture},
+                 reference};
 }
 
 // La lentille est exactement au-dessus de la vis (mesuré le 28/12/2026) :
@@ -45,13 +59,19 @@ constexpr Montage symetrique(const char *nom, Mm ecartement, Mm recul, Degres ou
 constexpr Mm RECUL_BORD{8.0f};
 constexpr Mm RECUL_235{33.0f};
 
+// Pour noter la référence d'un montage : l'enregistrer avec la page de debug, puis
+// recopier ici les deux nombres affichés dans les messages. Elle est à refaire si
+// on démonte ou si on change un capteur.
+constexpr Reference REFERENCE_235_10{Degres{-1.0f}, Mm{-5.0f}};  // banc, 29/12/2026
+
 constexpr Montage BANC_210_0  = symetrique("BANC_210_0",  Mm{210.0f}, RECUL_BORD, Degres{0.0f});
 constexpr Montage BANC_210_5  = symetrique("BANC_210_5",  Mm{210.0f}, RECUL_BORD, Degres{5.0f});
 constexpr Montage BANC_210_10 = symetrique("BANC_210_10", Mm{210.0f}, RECUL_BORD, Degres{10.0f});
 constexpr Montage BANC_210_15 = symetrique("BANC_210_15", Mm{210.0f}, RECUL_BORD, Degres{15.0f});
 constexpr Montage BANC_235_0  = symetrique("BANC_235_0",  Mm{235.0f}, RECUL_235,  Degres{0.0f});
 constexpr Montage BANC_235_5  = symetrique("BANC_235_5",  Mm{235.0f}, RECUL_235,  Degres{5.0f});
-constexpr Montage BANC_235_10 = symetrique("BANC_235_10", Mm{235.0f}, RECUL_235,  Degres{10.0f});
+constexpr Montage BANC_235_10 = symetrique("BANC_235_10", Mm{235.0f}, RECUL_235,  Degres{10.0f},
+                                           REFERENCE_235_10);
 constexpr Montage BANC_235_15 = symetrique("BANC_235_15", Mm{235.0f}, RECUL_235,  Degres{15.0f});
 constexpr Montage BANC_260_0  = symetrique("BANC_260_0",  Mm{260.0f}, RECUL_BORD, Degres{0.0f});
 constexpr Montage BANC_260_5  = symetrique("BANC_260_5",  Mm{260.0f}, RECUL_BORD, Degres{5.0f});

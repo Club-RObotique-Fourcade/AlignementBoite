@@ -4,6 +4,7 @@
  * But       : Dire au robot comment se placer face à une boîte pour la prendre :
  *             tourner, aller à droite ou à gauche, avancer, reculer.
  *
+ * 8.2.0  29/12/2026  Référence du montage gardée dans config.h
  * 8.1.0  29/12/2026  Page de debug : un seul bouton pour enregistrer un essai
  * 8.0.1  28/12/2026  Fichiers rangés dans des dossiers, aucun changement de calcul
  * 8.0.0  28/12/2026  Liaison avec la Pico du robot junior (Rx/Tx). La page de
@@ -16,7 +17,7 @@
  *                    mur derrière la boîte, suite de mouvements, page de debug
  * 6.0.0  22/12/2026  Calcul de l'angle et du décalage avec les deux capteurs
  *
- * Signature : 7c705b6812cd
+ * Signature : 1ea520c0cd75
  */
 
 /*
