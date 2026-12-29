@@ -154,6 +154,7 @@ Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et 
 - [ ] Plus d'essais : mur derrière la boîte, boîte vue en partie, autres montages
 - [ ] Essai de la liaison avec la vraie Pico
 - [ ] Programme côté Pico
+- [ ] Choix de l'actionneur par le robot (voir les pistes d'amélioration)
 - [ ] Capteur du Graal
 
 <details>
@@ -182,6 +183,34 @@ Un seul fichier `.json` est enregistré, avec toute l'approche : les mesures et 
 - `colonne0AGauche` : le sens de l'image de chaque capteur.
 
 </details>
+
+## 🔭 Pistes d'amélioration
+
+**1. Choisir l'actionneur pendant le match**
+
+Le robot junior aura deux actionneurs, le senior trois. Aujourd'hui, le programme n'en lit qu'un, choisi dans `config.h` par `ACTIONNEUR_ACTIF`. Il faudrait que le robot puisse le demander, par exemple avec `CHERCHER GAUCHE` ou `CHERCHER DROITE`.
+
+**2. Profiter du robot holonome pour aller plus vite**
+
+Un robot holonome peut avancer, se décaler et tourner **en même temps**. Pour l'instant, on lui donne un seul mouvement à la fois, comme à un robot différentiel (deux roues motrices, comme un char) :
+
+```
+Aujourd'hui :  tourner -> mesurer -> se décaler -> mesurer -> avancer -> mesurer
+Idée 1 :       tourner -> mesurer -> se décaler et avancer en diagonale -> mesurer
+Idée 2 :       tout en un seul mouvement -> mesurer
+```
+
+Chaque étape en moins fait gagner un arrêt et une mesure d'une seconde. La dernière mesure reste obligatoire : c'est elle qui dit si le robot est vraiment en place.
+
+Attention pour l'idée 2 : quand le robot tourne, « à droite » et « devant » changent aussi de direction. Il faut en tenir compte dans le calcul.
+
+**3. Refaire la référence sur le vrai robot**
+
+Le robot est encore en construction. Une fois les capteurs montés dessus, chaque actionneur aura sa propre référence, à mesurer et à noter dans `config.h`.
+
+**Déjà essayé, et abandonné : mesurer moins longtemps**
+
+Avec 5 images par mesure au lieu de 10, on gagne une demi-seconde. Mais sur nos vrais essais, le décalage pouvait changer de 7 mm d'une mesure à l'autre. On garde donc 10 images.
 
 ## 🛠️ Ça ne marche pas ?
 
